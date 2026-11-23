@@ -1,8 +1,8 @@
 # Request and response objects (DTOs) and Jackson
 
-Check what actually goes over the wire, given Jackson's rules and the global `ObjectMapper` configuration. Read `spring.jackson.*` properties and any `Jackson2ObjectMapperBuilderCustomizer` / `ObjectMapper` bean first: they change several of the defaults below.
+Check what actually goes over the wire, given Jackson's rules and the global `ObjectMapper` configuration. Read `spring.jackson.*` properties and any `Jackson2ObjectMapperBuilderCustomizer` / `JsonMapperBuilderCustomizer` / `ObjectMapper` / `JsonMapper` bean first: they change several of the defaults below. On Boot 4 the HTTP JSON comes from Jackson 3 by default, which has different defaults and ignores Jackson 2 configuration — see `versions.md` before applying the list below.
 
-## Spring Boot's Jackson defaults (unless overridden)
+## Spring Boot's Jackson defaults (Boot 2/3 with Jackson 2, unless overridden)
 
 - `FAIL_ON_UNKNOWN_PROPERTIES` **disabled**: unknown JSON fields are silently ignored. A client typo (`"quantitty": 3`) is dropped, and combined with a primitive field the value becomes `0`. Not a defect on its own, but mention it when a finding depends on it.
 - `WRITE_DATES_AS_TIMESTAMPS` disabled: `java.time` types are written as ISO-8601 strings.

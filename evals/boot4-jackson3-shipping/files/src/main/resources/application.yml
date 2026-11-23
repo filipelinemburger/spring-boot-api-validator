@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: shipping
+  jpa:
+    open-in-view: false
+  mvc:
+    apiversion:
+      use:
+        header: X-API-Version

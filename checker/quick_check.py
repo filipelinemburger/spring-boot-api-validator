@@ -31,7 +31,7 @@ from list_endpoints import (  # noqa: E402  (shared parsing helpers)
 )
 import openapi_spec  # noqa: E402
 
-VERSION = "0.12.0"  # kept equal to the plugin version (tests/test_quick_check.py)
+VERSION = "0.13.0"  # kept equal to the plugin version (tests/test_quick_check.py)
 SEVERITIES = ("error", "warning", "suggestion")
 
 CONSTRAINTS = {
@@ -103,6 +103,9 @@ RULES = {
     "QC33": ("location-without-context-path", "Location header built from a bare path while a context path is configured: it points to the wrong URL"),
     "QC34": ("no-content-with-body", "204 No Content returned with a body: the body never reaches the client"),
     "QC35": ("empty-collection-404", "Empty list answered with 404 instead of 200 []"),
+    "QC36": ("jackson2-config-ignored", "Jackson 2 ObjectMapper configuration that Spring Boot 4 no longer uses for the HTTP JSON (Jackson 3 serves it)"),
+    "QC37": ("enum-tostring-json", "Enum overriding toString() in the API: Jackson 3 reads and writes it with toString(), not the constant name"),
+    "QC38": ("api-version-required", "API versioning requires a version on every request, including endpoints that have none"),
     "QC24": ("advice-skips-functional-routes", "Exception mapped in @ControllerAdvice is thrown from a functional route the advice doesn't cover (WebFlux on Spring 5, or advice scoped by package/type)"),
 }
 
@@ -139,6 +142,7 @@ class Field:
         self.line = line
         self.ctor_param = ctor_param      # Kotlin primary-constructor property / Java record component
         self.raw_annos = raw_annos
+        self.final = False
 
     def has(self, *names):
         return any(a[0] in names for a in self.annotations)
@@ -368,6 +372,7 @@ def parse_types(src):
                     lead = len(stmt) - len(stmt.lstrip())
                     t.fields.append(Field(fm.group(2), fm.group(1).strip(), annos2,
                                           src.line(abs_start + lead), raw_annos=raw))
+                    t.fields[-1].final = bool(re.search(r"\bfinal\b", decl))
             elif src.kotlin and kind == "class":
                 for fm in re.finditer(r"((?:@[\w.:]+(?:\([^)]*\))?\s*)*)\b(?:val|var)\s+(\w+)\s*:\s*([\w.<>, ?]+)",
                                       body):
@@ -473,7 +478,10 @@ def boot_version(build_files):
              or re.search(r"<artifactId>spring-boot-dependencies</artifactId>\s*<version>([\d.]+)", text)
              or re.search(r"org\.springframework\.boot['\"]\)?\s*version\s*['\"]([\d.]+)", text)
              or re.search(r"spring-boot-gradle-plugin:([\d.]+)", text)
-             or re.search(r"springBoot\s*=\s*['\"]([\d.]+)", text))
+             or re.search(r"springBoot\s*=\s*['\"]([\d.]+)", text)
+             or re.search(r"<spring[.-]?boot\.version>\s*([\d.]+)", text)
+             or re.search(r"springBootVersion['\"]?\]?\s*=\s*['\"]([\d.]+)", text)
+             or re.search(r"^\s*spring-?boot(?:-plugin|-version|Version)?\s*=\s*['\"]([\d.]+)", text, re.M | re.I))
         if m:
             return tuple(int(x) for x in m.group(1).split(".")[:2] if x.isdigit())
     return None
@@ -842,6 +850,17 @@ def run_checks(root, only=None, skip=None):
     def lookup(type_str):
         return types.get(raw_type(type_str))
 
+    # Which Jackson writes the HTTP JSON. Boot 4 uses Jackson 3 (tools.jackson) unless told otherwise,
+    # with Jackson 3's own defaults unless spring.jackson.use-jackson2-defaults=true.
+    preferred = re.search(r"preferred-json-mapper\s*[:=]\s*['\"]?(\w+)", config_text)
+    jackson3_present = any(re.search(r"^\s*import\s+tools\.jackson\.", s.text, re.M) for s in sources)
+    # Boot 4 when the version says so, or (version unknown, e.g. set by a company plugin) when Jackson 3 is in use
+    boot4 = bool(boot and boot >= (4, 0)) or (boot is None and (jackson3_present or "spring-boot-jackson2" in build_text))
+    jackson3_http = bool((boot4 or jackson3_present)
+                         and not (preferred and preferred.group(1).lower() != "jackson")
+                         and not any("MappingJackson2HttpMessageConverter" in s.text for s in sources))
+    jackson3_defaults = jackson3_http and not re.search(r"use-jackson2-defaults\s*[:=]\s*['\"]?true", config_text)
+
     deep_cache = {}
 
     def constrained_deep(t, seen=None):
@@ -1070,7 +1089,15 @@ def run_checks(root, only=None, skip=None):
                         "Use a constraint for the type, e.g. @NotNull (plus @Positive/@Min) for numbers, "
                         "@NotBlank only on strings.")
             # QC06
-            if "NotNull" in names and rt in PRIMITIVES and not t.is_entity:
+            creator_bound = t.kind == "record" or f.final
+            if "NotNull" in names and rt in PRIMITIVES and not t.is_entity and jackson3_defaults and creator_bound:
+                rep.add("QC06", "suggestion", src.rel, f.line,
+                        f"@NotNull on {t.name}.{f.name} ({f.type}) can never fail: a primitive is never null. Jackson 3 "
+                        f"(Spring Boot 4) already rejects a missing or null value with 400, but with Jackson's message, "
+                        f"not a validation error.",
+                        f"Use the wrapper type ({'Boolean' if rt == 'boolean' else 'Integer' if rt == 'int' else rt.capitalize()}) "
+                        f"with @NotNull to get the API's validation error.")
+            elif "NotNull" in names and rt in PRIMITIVES and not t.is_entity:
                 rep.add("QC06", "warning", src.rel, f.line,
                         f"@NotNull on {t.name}.{f.name} ({f.type}) can never fail: a primitive is never null, and "
                         f"a missing JSON value becomes {'false' if rt == 'boolean' else '0'}.",
@@ -1078,11 +1105,12 @@ def run_checks(root, only=None, skip=None):
                         f"with @NotNull.")
             # QC07
             if t.name in reachable and not t.is_entity and rt in PRIMITIVES and not src.kotlin \
-                    and "NotNull" not in names:
+                    and "NotNull" not in names and not (jackson3_defaults and creator_bound):
                 rep.add("QC07", "suggestion" if rt == "boolean" else "warning", src.rel, f.line,
                         f"{t.name} is (part of) a request body and {f.name} is a primitive {f.type}: when a client "
                         f"omits it (or misspells it, since unknown JSON fields are ignored) it silently becomes "
-                        f"{'false' if rt == 'boolean' else '0'} and the request goes through with that value.",
+                        f"{'false' if rt == 'boolean' else '0'} and the request goes through with that value"
+                        f"{' (Jackson 3 rejects an explicit null, but not a missing field)' if jackson3_defaults else ''}.",
                         f"Make it a wrapper type with @NotNull if it's required, or give it an explicit default.",
                         confidence="verify")
             # QC04
@@ -1626,6 +1654,125 @@ def run_checks(root, only=None, skip=None):
                      "exception) instead of !!." if exc == "NullPointerException" else
                      "Throw a mapped not-found exception, e.g. .orElseThrow(() -> new ResponseStatusException("
                      "HttpStatus.NOT_FOUND)) or the project's own not-found exception."), confidence="verify")
+
+    # QC36 — Jackson 2 configuration on Boot 4, where Jackson 3 writes the HTTP JSON
+    if jackson3_http and boot4:
+        wire = [("naming strategy", r"PropertyNamingStrateg|propertyNamingStrategy"),
+                ("inclusion rules", r"[Ss]erializationInclusion|DefaultPropertyInclusion|JsonInclude\.Include"),
+                ("date format/time zone", r"[Dd]ateFormat|[Tt]imeZone"),
+                ("features", r"SerializationFeature|DeserializationFeature|MapperFeature|featuresTo(?:En|Dis)able"),
+                ("modules/mix-ins", r"registerModules?\(|modulesToInstall|\.modules\(|[Mm]ix[Ii]n")]
+
+        def settings(body):
+            return [n for n, rx in wire if re.search(rx, body)]
+        for src in sources:
+            t = src.text
+            if re.search(r"^\s*import\s+tools\.jackson\.", t, re.M) and "Jackson2ObjectMapperBuilder" not in t:
+                continue
+            hits = []
+            for m in re.finditer(r"\bJackson2ObjectMapperBuilder(?:Customizer)?\b", t):
+                if re.match(r"[ \t]*import\b", t[t.rfind("\n", 0, m.start()) + 1:m.start()]):
+                    continue
+                hits.append((m.start(), m.group(0), t[m.start():m.start() + 1500]))
+                break
+            if not hits and re.search(r"com\.fasterxml\.jackson\.databind\.ObjectMapper\b", t):
+                bm = (re.search(r"@Bean\b[^;{]*?\b(?:com\.fasterxml\.jackson\.databind\.)?ObjectMapper\s+\w+\s*\(", t)
+                      or re.search(r"@Bean\b[\s\S]{0,200}?\bfun\s+\w+\s*\([^)]*\)\s*:\s*ObjectMapper\b", t))
+                if bm:
+                    brace = t.find("{", bm.end())
+                    body = t[bm.start():matching_brace(t, brace) + 1] if brace != -1 else t[bm.start():bm.end() + 800]
+                    hits.append((bm.start(), "Jackson 2 ObjectMapper @Bean", body))
+            for pos, what, body in hits:
+                found = settings(body)
+                rep.add("QC36", "error" if found else "warning", src.rel, src.line(pos),
+                        f"Spring Boot 4 reads and writes the HTTP JSON with Jackson 3 (tools.jackson), so this "
+                        f"{what} no longer configures requests and responses"
+                        f"{': its ' + ' and '.join(found) + ' are not applied to the API' if found else ''}.",
+                        "Move the settings to spring.jackson.* properties or a JsonMapperBuilderCustomizer bean "
+                        "(Jackson 3), or keep Jackson 2 for now with spring.http.converters.preferred-json-mapper=jackson2. "
+                        "If this mapper is only for something else (messaging, caching), ignore this.",
+                        confidence="verify")
+        for path, text in config_files:
+            m = re.search(r"^\s*spring\.jackson2\.|^\s*jackson2\s*:", text, re.M)
+            # a project that sets spring.jackson.* too has usually moved the API's settings already
+            if m and not re.search(r"^\s*spring\.jackson\.|^\s*jackson\s*:", text, re.M):
+                rep.add("QC36", "warning", os.path.relpath(path, root), text.count("\n", 0, m.start()) + 1,
+                        "spring.jackson2.* settings configure the deprecated Jackson 2 mapper, which Spring Boot 4 "
+                        "doesn't use for the HTTP JSON (Jackson 3 serves it), so they don't reach the API.",
+                        "Use the matching spring.jackson.* properties, or set "
+                        "spring.http.converters.preferred-json-mapper=jackson2 to keep Jackson 2.", confidence="verify")
+
+    # QC37 — enums with toString() on Jackson 3
+    if jackson3_defaults:
+        resp = {}
+        stack2 = [u for h in handlers for et in element_types(h.return_type) for u in [lookup(et)] if u]
+        while stack2:
+            u = stack2.pop()
+            if u.name in resp or u.kind == "enum":
+                continue
+            resp[u.name] = u
+            for f in u.fields:
+                for et in element_types(f.type):
+                    w = lookup(et)
+                    if w and w.name not in resp:
+                        stack2.append(w)
+        uses = {}
+        for side, graph in (("request", reachable), ("response", resp)):
+            for u in graph.values():
+                for f in u.fields:
+                    if f.has("JsonFormat", "JsonSerialize", "JsonDeserialize"):
+                        continue
+                    for et in element_types(f.type):
+                        e = lookup(et)
+                        if e and e.kind == "enum":
+                            uses.setdefault(e.name, {}).setdefault(side, []).append(f"{u.name}.{f.name}")
+        for name, sides in sorted(uses.items()):
+            e = types[name]
+            t = e.src.text
+            dm = re.search(r"\benum\s+" + name + r"\b", t)
+            brace = t.find("{", dm.end()) if dm else -1
+            if brace == -1:
+                continue
+            body = t[brace:matching_brace(t, brace) + 1]
+            ts = re.search(r"(?:public\s+)?(?:override\s+fun|String)\s+toString\s*\(\s*\)", body)
+            if not ts or re.search(r"@JsonValue|@JsonProperty|@JsonCreator|@JsonFormat|@JsonEnumDefaultValue", body):
+                continue
+            where = "; ".join(f"{k}: {', '.join(sorted(set(v))[:3])}" for k, v in sides.items())
+            effect = []
+            if "response" in sides:
+                effect.append("responses now carry toString() values instead of the constant names")
+            if "request" in sides:
+                effect.append("requests that send the constant names are rejected with 400")
+            rep.add("QC37", "warning", e.src.rel, e.src.line(brace + ts.start()),
+                    f"{name} overrides toString() and is part of the API ({where}). Jackson 3 (Spring Boot 4) reads "
+                    f"and writes enums with toString() by default, so {' and '.join(effect)}.",
+                    "Put @JsonValue on the method that returns the wire value (the name() if clients send names), or "
+                    "set spring.jackson.datatype.enum.read-enums-using-to-string and "
+                    "write-enums-using-to-string to false.", confidence="verify")
+
+    # QC38 — API versioning that requires a version everywhere
+    av_cfg = re.search(r"apiversion[\s\S]{0,300}?\b(header|query-parameter|path-segment|media-type-parameter)\s*[:=]",
+                       config_text)
+    av_src = next((s for s in sources if re.search(r"configureApiVersioning\s*\(", s.text) and
+                   re.search(r"use(RequestHeader|QueryParam|PathSegment|MediaTypeParameter|VersionResolver)\s*\(", s.text)),
+                  None)
+    if (av_cfg or av_src) and not re.search(r"apiversion[\s\S]{0,300}?\bdefault\s*[:=]|apiversion[\s\S]{0,300}?"
+                                            r"\brequired\s*[:=]\s*['\"]?false", config_text) \
+            and not (av_src and re.search(r"setDefaultVersion\s*\(|setVersionRequired\s*\(\s*false", av_src.text)):
+        def class_versioned(src):
+            tm = TYPE_RE.search(src.text)
+            return bool(tm and re.search(r"@RequestMapping\s*\([^)]*\bversion\s*=", src.text[:tm.start()]))
+        unversioned = [h for h in handlers if not re.search(r"\bversion\s*=", h.annos) and not class_versioned(h.src)]
+        if unversioned:
+            h = unversioned[0]
+            how = f"the {av_cfg.group(1)} set in the configuration" if av_cfg else "the version resolver in " + av_src.rel
+            rep.add("QC38", "warning", h.src.rel, h.line,
+                    f"API versioning is on ({how}) with no default version, so every request without a version is "
+                    f"rejected with 400 \"API version is required\" — including the {len(unversioned)} endpoint(s) "
+                    f"with no version attribute, such as {h.label()}. Clients that don't send a version break.",
+                    "Set spring.mvc.apiversion.default (spring.webflux.apiversion.default) to the version existing "
+                    "clients use, or spring.mvc.apiversion.required=false, unless every client must send one.",
+                    endpoint=h.label(), confidence="verify")
 
     # QC18 — error dispatch behind a stateless token filter
     sec = [s for s in sources if "SecurityFilterChain" in s.text and

@@ -2,6 +2,16 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## 0.13.0 — 2026-11-23
+### Added
+- **Spring Boot 4 and Jackson 3**, checked against the Jackson 3.0/3.1, Spring Boot 4.0–4.2 and Spring Framework 7.0/7.1 sources. `versions.md` now says which Jackson writes the API's JSON (Jackson 3 unless `spring.http.converters.preferred-json-mapper=jackson2`, so Jackson 2 configuration stops applying), every Jackson 3 default that changes requests or responses (a `null` or missing primitive in a record is a 400, enums use `toString()`, properties are sorted, final fields and getter-only collections are no longer set, trailing tokens fail), what `spring.jackson.use-jackson2-defaults` restores, and how Spring 7 API versioning rejects requests without a version. The checklist, `SKILL.md`, `validation.md`, `kotlin.md` and `dto-serialization.md` point to it.
+- Quick-check rules **QC36 jackson2-config-ignored** (Error when the ignored config sets naming, inclusion, dates, features or modules), **QC37 enum-tostring-json** and **QC38 api-version-required** (Warnings).
+- Test app `boot4-jackson3-shipping`. The 0.12.0 checker found 1 of its 4 planted defects and raised one false alarm; 0.13.0 finds all 4 with none. Reviews with the new skill, the 0.12.0 skill and no skill all found the 4 defects. Without the skill, the review also claimed that a missing record primitive becomes 0. The 0.12.0 skill rated the enum and versioning findings only "likely". The new skill passed every grader at about the same cost (98k tokens and 157 s, against 101k and 172 s for 0.12.0 and 83k and 136 s without the skill; one run each).
+### Changed
+- QC06/QC07 on Boot 4: a record (or final-field) primitive is no longer reported as "silently 0", because Jackson 3 rejects it with 400. Setter-bound primitives are still reported.
+- The checker reads the Boot version from `<spring-boot.version>` properties, version catalogs (`spring-boot-plugin = "…"`) and `springBootVersion`. When a company plugin hides the version, it treats a project that imports `tools.jackson` as Boot 4.
+- Checked on 13 earlier projects plus 6 Boot 4 projects that still carry Jackson 2 (prison-api, whereabouts-api, nomis-user-roles-api, hmpps-personal-relationships-api, Apollo, ARSnova). Nothing changed on the earlier projects or the existing test apps, and there were no false findings: ARSnova registers its own Jackson 2 converter, and prison-api's `spring.jackson2` block repeats settings it also has under `spring.jackson`.
+
 ## 0.12.0 — 2026-11-19
 ### Added
 - **SARIF output for GitHub code scanning.** `quick_check.py --format sarif` writes SARIF 2.1.0: every rule with its description, each finding with its severity (Error → error, Warning → warning, Suggestion → note), repository-relative path, line, message and fix, and a fingerprint that ignores line numbers, so an alert follows its code as lines move.

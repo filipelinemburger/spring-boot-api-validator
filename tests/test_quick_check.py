@@ -472,3 +472,66 @@ class SweepFalseAlarmsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Boot4JacksonTest(unittest.TestCase):
+    """Spring Boot 4 serves JSON with Jackson 3, whose defaults differ (QC06/QC07, QC36–QC38)."""
+
+    RECORD = ("package x;\nimport jakarta.validation.constraints.*;\n"
+              "public record Req(@Min(1) int parcels, @NotNull Status status) {}\n")
+    ENUM = ("package x;\npublic enum Status {\n  A(\"Label a\");\n  private final String label;\n"
+            "  Status(String l) { label = l; }\n  @Override public String toString() { return label; }\n}\n")
+    CUSTOMIZER = ("package x;\nimport com.fasterxml.jackson.databind.PropertyNamingStrategies;\n"
+                  "import org.springframework.boot.jackson2.autoconfigure.Jackson2ObjectMapperBuilderCustomizer;\n"
+                  "import org.springframework.context.annotation.*;\n@Configuration\nclass JacksonConfig {\n"
+                  "  @Bean Jackson2ObjectMapperBuilderCustomizer c() {\n"
+                  "    return b -> b.propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);\n  }\n}\n")
+    HANDLER = ("@PostMapping public Req create(@jakarta.validation.Valid @RequestBody Req r) { return r; }\n"
+               "@GetMapping(path = \"/{id}\", version = \"2\") public Req get(@PathVariable long id) { return null; }")
+
+    def files(self, config=None):
+        f = {"java/x/Req.java": self.RECORD, "java/x/Status.java": self.ENUM,
+             "java/x/JacksonConfig.java": self.CUSTOMIZER,
+             "java/x/ThingController.java": CTRL.format(body=self.HANDLER)}
+        if config is not None:
+            f["resources/application.yml"] = config
+        return f
+
+    def test_shipping_app(self):
+        f = check("boot4-jackson3-shipping")
+        self.assertEqual(rules(f), collections.Counter({"QC36": 1, "QC37": 1, "QC38": 1, "QC07": 1}))
+        self.assertEqual(at(f, "QC36", "JacksonConfig.java")[0]["severity"], "error")
+        self.assertTrue(at(f, "QC37", "ShipmentStatus.java"))
+        self.assertTrue(at(f, "QC07", "PriorityRequest.java"))     # setter-bound: still 0 when missing
+        self.assertFalse(at(f, "QC07", "CreateShipmentRequest.java"))  # record: Jackson 3 rejects it
+
+    def test_boot4_rules(self):
+        f = scan(self.files("spring:\n  mvc:\n    apiversion:\n      use:\n        header: X-API-Version\n"),
+                 boot="4.1.3")
+        self.assertEqual(len(only(f, "QC36")), 1)
+        self.assertEqual(len(only(f, "QC37")), 1)
+        self.assertEqual(len(only(f, "QC38")), 1)
+        self.assertFalse(only(f, "QC07"))
+
+    def test_same_code_on_boot3(self):
+        f = scan(self.files(), boot="3.5.6")
+        self.assertFalse(only(f, "QC36") or only(f, "QC37") or only(f, "QC38"))
+        self.assertEqual(len(only(f, "QC07")), 1)  # Jackson 2: a missing record primitive becomes 0
+
+    def test_jackson2_defaults_and_preferred_mapper(self):
+        f = scan(self.files("spring:\n  jackson:\n    use-jackson2-defaults: true\n"), boot="4.1.3")
+        self.assertFalse(only(f, "QC37"))
+        self.assertEqual(len(only(f, "QC07")), 1)
+        self.assertEqual(len(only(f, "QC36")), 1)  # the Jackson 2 customizer still isn't used
+        f = scan(self.files("spring.http.converters.preferred-json-mapper=jackson2\n"), boot="4.1.3")
+        self.assertFalse(only(f, "QC36") or only(f, "QC37"))
+
+    def test_default_version_quiets_qc38(self):
+        cfg = "spring:\n  mvc:\n    apiversion:\n      default: 1\n      use:\n        header: X-API-Version\n"
+        self.assertFalse(only(scan(self.files(cfg), boot="4.1.3"), "QC38"))
+
+    def test_boot_version_sources(self):
+        self.assertEqual(quick_check.boot_version(
+            [("pom.xml", "<properties><spring-boot.version>4.1.1</spring-boot.version></properties>")]), (4, 1))
+        self.assertEqual(quick_check.boot_version(
+            [("gradle/libs.versions.toml", "[versions]\nspring-boot-plugin = \"4.2.0\"\n")]), (4, 2))

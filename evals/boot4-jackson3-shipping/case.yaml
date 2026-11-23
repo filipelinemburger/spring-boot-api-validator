@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: boot4-jackson3-shipping
+expected_outcome: |
+  review.md flags that, after the move to Spring Boot 4, JacksonConfig's Jackson2ObjectMapperBuilderCustomizer no longer configures the HTTP JSON (Jackson 3 serves it), so the documented snake_case names and null-free responses are gone and snake_case request fields are silently dropped; that ShipmentStatus overrides toString(), which Jackson 3 uses to read and write enums, so responses carry labels like "In transit" and requests sending IN_TRANSIT get 400; that API versioning by header with no default version makes every request without X-API-Version a 400, unversioned endpoints included; and that PriorityRequest's setter-bound int priority silently becomes 0 when omitted and passes @Max(5). It does not claim a missing parcels in the CreateShipmentRequest record becomes 0 (Jackson 3 rejects it with 400), that unknown JSON properties are now rejected, or that the status query parameter needs the label.
+context:
+  scaffold_script: place-files.sh

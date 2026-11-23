@@ -25,7 +25,7 @@ One line per check: what to look for → what happens at runtime → default sev
 - `@RequestBody` without `@Valid`/`@Validated` → constraints never run **E**. `BindingResult` param never checked → **E**.
 - Nested object / list elements without `@Valid` (field or `List<@Valid T>`) → not cascaded **E**.
 - Constraint on unsupported type (`@NotBlank`/`@Pattern`/`@Email` on non-String, `@Size` on number) → `UnexpectedTypeException` 500 once validation runs **E**.
-- `@NotNull` on a primitive → can't fail, missing → 0/false W. Primitive in a request body without `@NotNull` wrapper → silently 0/false W.
+- `@NotNull` on a primitive → can't fail, missing → 0/false W. Primitive in a request body without `@NotNull` wrapper → silently 0/false W. Boot 4 (Jackson 3): null, or missing in a record/constructor DTO → 400 instead; missing in a setter/field DTO → still 0/false.
 - `null` passes every constraint except `@NotNull`/`@NotEmpty`/`@NotBlank`. Required text → `@NotBlank`.
 - Limits wider than the DB column (`VARCHAR`, `NUMERIC(p,s)`, incl. values copied later into a narrower column) → DB error 500 W/E. BCrypt passwords: `@Size(max > 72)` → 500 on encode W.
 - Param constraints (`@PathVariable @Min`): built in on 6.1+ (400); before 6.1 need class `@Validated` (→ `ConstraintViolationException`, 500 unless handled). Class `@Validated` on 6.1+ switches back to that path. On 6.1+, a constrained parameter next to `@Valid @RequestBody` makes body errors arrive as `HandlerMethodValidationException`, not `MethodArgumentNotValidException` — check the advice formats both the same way → W.
@@ -36,6 +36,8 @@ One line per check: what to look for → what happens at runtime → default sev
 - Can Jackson build the DTO? Lombok `@Builder`/`@Value` without `@Jacksonized`/no-arg ctor → 500 "Type definition error" **E**.
 - Money as `double` W; huge `Long` ids for JS clients W; `LocalDateTime` for instants S; unknown JSON fields ignored by default (typos vanish).
 - Global naming strategy + `@JsonProperty` override → inconsistent names W. Records + global naming on Jackson < 2.15 (Boot ≤ 3.0) → snake_case fields don't bind (likely) **E**.
+- Boot 4 (Jackson 3, unless `spring.jackson.use-jackson2-defaults=true`): Jackson 2 config (`com.fasterxml` `ObjectMapper` bean, `Jackson2ObjectMapperBuilderCustomizer`, `spring.jackson2.*`) no longer shapes the HTTP JSON → its naming/date/inclusion rules vanish from the wire **E**. Enum overriding `toString()` without `@JsonValue` → written as `toString()`, constant names rejected with 400 W/E. Properties sorted alphabetically S. Final-field-only or getter-only collection properties dropped from requests W. (→ versions.md)
+- Spring 7 API versioning: `version` in mappings without a resolver → startup failure; with one, every request without a version → 400 unless `spring.mvc.apiversion.default` or `required=false` — unversioned clients break **E**. (→ versions.md)
 - Lombok `@Data` on bidirectional entities: `toString` recurses; `hashCode` only for `Set` associations → W unless something triggers it.
 
 ## Responses & errors  (→ responses-errors.md)

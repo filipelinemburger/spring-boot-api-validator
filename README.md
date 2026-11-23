@@ -83,6 +83,7 @@ Add `.api-validator.md` at the repository root to describe your conventions (pat
 | QC25–QC29 | OpenAPI contract drift: documented operations with no handler (and undocumented handlers); documented success statuses the handler doesn't return; documented-required fields the DTO doesn't enforce; property names/types that differ between the spec schema and the DTO's JSON; springdoc `@ApiResponse`/`@Schema(required)` that contradict the code. Reads OpenAPI 3 and Swagger 2, YAML or JSON |
 | QC30 | Deletes that reach shared rows: `cascade = ALL`/`REMOVE` on a `@ManyToOne` or `@ManyToMany` removes the type, category or tag other records still use — with `ON DELETE CASCADE` in the schema that silently deletes other users' data, otherwise the delete fails. Found in spring-petclinic-rest, where deleting one owner deletes other owners' pets |
 | QC31–QC35 | Patterns confirmed in real projects (spring-petclinic-rest, the RealWorld example): a catch-all `@ExceptionHandler(Exception)` that turns bad JSON, wrong types, 404/405/415 and 403 into 500; Spring Security 5 `antMatchers` that Spring MVC also serves with a trailing slash, letting `/path/` through a broader `permitAll`; `Location` headers that ignore the context path; 204 responses with a body that never arrives; empty lists answered with 404 |
+| QC36–QC38 | Spring Boot 4 upgrades: Jackson 2 configuration (`Jackson2ObjectMapperBuilderCustomizer`, a `com.fasterxml` `ObjectMapper` bean, `spring.jackson2.*`) that no longer reaches the HTTP JSON, which Jackson 3 now writes; enums overriding `toString()`, which Jackson 3 reads and writes instead of the constant name; API versioning (Spring 7) without a default version, so requests without one get 400 on every endpoint. QC06/QC07 know that Jackson 3 rejects a null or missing primitive in a record with 400 |
 
 ```bash
 python3 checker/quick_check.py <project-root>
@@ -138,13 +139,14 @@ The skill itself is a standard Agent Skill folder — [`plugins/spring-api-valid
 
 ## Development
 
-- `evals/` holds thirteen test cases — small Spring apps with planted defects and one grader file per expected finding:
+- `evals/` holds fourteen test cases — small Spring apps with planted defects and one grader file per expected finding:
   - `full-audit-order-service`, `http-verbs-user-service`, `project-rules-boot2-catalog`: a full audit, an HTTP-verb review, and a Boot 2.7 app with team rules;
   - `boot4-jwt-error-dispatch`, `managed-club-ownership`, `double-accept-transfers`: lessons from a real-app review — errors surfacing as 401 in a stateless JWT setup on Boot 4, writes allowed on clubs the user doesn't manage, and a counter offer that can be paid twice;
   - `kotlin-books-api`, `webflux-shop-api`: Kotlin + Spring MVC, and WebFlux with functional routes;
   - `openapi-drift-orders`: a published OpenAPI spec that has drifted from the code;
   - `warehouse-readonly-traps`, `clinic-method-security`, `webflux-boot27-catalog`: version and proxy traps with decoys — a GET that saves through dirty checking next to a read-only one that doesn't, leftover `javax` constraints and a class-level `@Validated` on Boot 3.2, a `@PreAuthorize` skipped by a self-call next to one that works, and a Boot 2.7 WebFlux app where advice, parameter constraints and ISO dates behave as they did before Spring 6;
-  - `recipes-shared-cascade`: deletes that cascade into shared reference data (a cuisine, other authors' recipes in a cookbook), modelled on a bug the skill found in spring-petclinic-rest.
+  - `recipes-shared-cascade`: deletes that cascade into shared reference data (a cuisine, other authors' recipes in a cookbook), modelled on a bug the skill found in spring-petclinic-rest;
+  - `boot4-jackson3-shipping`: an upgrade from Boot 3.5 to 4.1 — a Jackson 2 customizer that no longer shapes the JSON, an enum that Jackson 3 now writes with `toString()`, API versioning that rejects clients without a version, with a record primitive, still-ignored unknown fields and an enum query parameter as decoys.
   Every case also checks precision: that no finding makes a materially wrong claim, that working guards are acknowledged, and that latent issues aren't over-rated.
   They live outside the plugin folder, so they aren't shipped to users. Run them with `claude plugin eval plugins/spring-api-validator --eval-dir evals --scaffold --allow-tools Write,Edit,Bash` (real, billed model runs).
 - Validate before publishing: `claude plugin validate . --strict`.
