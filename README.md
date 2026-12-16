@@ -55,7 +55,6 @@ For a fixed scope, or to review a branch before you open a PR:
 /spring-api-validator:validate-api OrderController         # one controller (or "POST /orders", a package, a path)
 /spring-api-validator:validate-api --diff                  # only what this branch changes vs. the default branch
 /spring-api-validator:validate-api --diff origin/develop --errors-only --out api-review.md
-/spring-api-validator:validate-api --comment acme/shop/pull/42   # review that PR and post the findings on it
 ```
 
 In `--diff` mode it reviews every endpoint the change affects — changed controllers, and endpoints that use a changed DTO, service, advice or config — marks pre-existing problems as such, and keeps them out of the counts.
@@ -131,7 +130,7 @@ steps:
 
 Run it on pushes to the default branch as well as on pull requests: code scanning compares each pull request with the default branch's last upload.
 
-**Full review by Claude on every PR** ([`spring-api-claude-review.yml`](examples/workflows/spring-api-claude-review.yml)). Uses the official [Claude Code GitHub Action](https://github.com/anthropics/claude-code-action) to install this plugin and run `/spring-api-validator:validate-api --diff … --comment …`: Errors and Warnings become inline review comments on the changed lines, plus one summary comment. It only reports — never approves, pushes or edits. Needs the Claude GitHub App and an `ANTHROPIC_API_KEY` secret, costs one model review per run, and is skipped for drafts and fork PRs (which don't get secrets).
+**Full review by Claude on every PR** ([`spring-api-claude-review.yml`](examples/workflows/spring-api-claude-review.yml)). Uses the official [Claude Code GitHub Action](https://github.com/anthropics/claude-code-action) to install this plugin and run `/spring-api-validator:validate-api --diff … --out …`; the workflow then posts the report: Errors and Warnings become inline review comments on the changed lines, plus one summary comment. The posting rules live in the workflow (`--append-system-prompt`), not in the plugin, which only reports. It only reports — never approves, pushes or edits. Needs the Claude GitHub App and an `ANTHROPIC_API_KEY` secret, costs one model review per run, and is skipped for drafts and fork PRs (which don't get secrets).
 
 ## Using it with other agents
 

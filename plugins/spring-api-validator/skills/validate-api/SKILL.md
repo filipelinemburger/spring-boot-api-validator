@@ -1,7 +1,7 @@
 ---
 name: validate-api
-description: Run the Spring API validator on a chosen scope — the whole API, one controller or endpoint, or only what a branch or pull request changes — and optionally post the findings as pull-request review comments. Invoked explicitly as /spring-api-validator:validate-api with arguments; used by the GitHub Action workflow for PR reviews.
-argument-hint: "[--diff [base]] [--comment owner/repo/pull/N] [--errors-only] [--out file] [controller, endpoint or path]"
+description: Run the Spring API validator on a chosen scope — the whole API, one controller or endpoint, or only what a branch or pull request changes — and write the report to the conversation and optionally to a file. Invoked explicitly as /spring-api-validator:validate-api with arguments.
+argument-hint: "[--diff [base]] [--errors-only] [--out file] [controller, endpoint or path]"
 disable-model-invocation: true
 ---
 
@@ -17,12 +17,11 @@ Arguments: `$ARGUMENTS`
 |---|---|
 | *(none)* | The whole API of the project in the current directory. |
 | `--diff [base]` | Only what the current branch changes compared with `base` (default: the remote's default branch, e.g. `origin/main`; find it with `git symbolic-ref refs/remotes/origin/HEAD`). Include uncommitted changes. |
-| `--comment owner/repo/pull/N` | Post the findings on that pull request (see step 4). Implies `--diff` against the PR's base branch if no other scope is given. |
 | `--errors-only` | Report Errors only; skip Warnings and Suggestions. |
 | `--out <file>` | Also write the report to this file. |
 | anything else | A scope: a controller (`OrderController`), an endpoint (`POST /orders`), a package or a path. |
 
-If something is ambiguous (two controllers match), pick the most likely one and say so in the report rather than stopping to ask — this command often runs unattended in CI.
+If something is ambiguous (two controllers match), pick the most likely one and say so in the report rather than stopping to ask — this command may run unattended.
 
 ## 2. Settle the scope for a diff
 
@@ -42,15 +41,6 @@ Use the main skill's report format, with **Scope** naming the base and the numbe
 
 Write the report to `--out` if given, and always show it in the final message.
 
-## 4. Post to the pull request (`--comment`)
+## 4. Report only
 
-Only with `--comment`, and only findings this change introduces (not pre-existing ones):
-
-- **Inline comments**: if the tool `mcp__github_inline_comment__create_inline_comment` is available (it is in the GitHub Action workflow), post one comment per finding on the changed line it concerns: the severity and title on the first line, then the problem, the fix and the confidence, in two to five short lines. Group a repeated mistake into one comment on its first occurrence that lists the other lines. Post Errors and Warnings inline; leave Suggestions for the summary.
-  - Finish the whole review and write the report before posting anything, so every comment reflects the final findings.
-  - Grouping is for comments only: a Warning mentioned inside an Error's comment is still a Warning. Count every finding at its own severity in the summary and list it in its own section there.
-  - Comments can't be edited or deleted afterwards, so get the line right first: re-read the file in the PR's version and confirm the target line contains the code the comment is about (for a multi-line declaration, use the line with the annotation or call in question). Never post a second comment to correct a first one; if a comment did land on the wrong line, say so once in the summary comment.
-- **Summary comment**: post the report summary (counts, the inventory rows in scope, the Suggestions and the "Looks good" list) as one top-level comment with `gh pr comment <N> --repo <owner/repo> --body-file <file>`. If `gh` isn't available or fails, append the full report to `$GITHUB_STEP_SUMMARY` when that variable is set, and say where the report went.
-- If the PR has no findings, post a single short summary comment saying what was checked.
-
-Never approve, request changes, merge, push or edit code from this command — it reports only.
+This command reads and reports. It never sends the report anywhere: no pull-request comments, no uploads, no messages. Never approve, request changes, merge, push or edit code from it. If the user asks to share the findings, write them with `--out` and leave sending them to the user or to their own workflow.
