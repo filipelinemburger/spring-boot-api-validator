@@ -1,4 +1,4 @@
-<img src="plugins/spring-api-validator/assets/icon.png" width="96" alt="" align="right">
+<img src="plugins/spring-api-validator/.claude-plugin/icon.png" width="96" alt="" align="right">
 
 # Spring API Validator
 
