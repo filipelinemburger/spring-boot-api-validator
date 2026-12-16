@@ -2,6 +2,12 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## 0.14.0 — 2026-12-16
+### Changed
+- **The plugin no longer posts anything.** `/spring-api-validator:validate-api` drops `--comment`: it writes its report to the conversation and, with `--out`, to a file, and sends nothing anywhere. The Claude plugin directory accepts plugins that send data elsewhere only after a person has looked at them.
+- Pull-request comments moved to `examples/workflows/spring-api-claude-review.yml`. It runs `validate-api --diff … --out spring-api-review.md` and gives the posting rules (inline comments for Errors and Warnings, one summary comment, pre-existing findings left out) through `--append-system-prompt`. If you copied the 0.13.0 workflow, copy it again: the command no longer understands `--comment`.
+- The plugin icon moved to `.claude-plugin/icon.png`, where the plugin directory looks for it.
+
 ## 0.13.0 — 2026-11-23
 ### Added
 - **Spring Boot 4 and Jackson 3**, checked against the Jackson 3.0/3.1, Spring Boot 4.0–4.2 and Spring Framework 7.0/7.1 sources. `versions.md` now says which Jackson writes the API's JSON (Jackson 3 unless `spring.http.converters.preferred-json-mapper=jackson2`, so Jackson 2 configuration stops applying), every Jackson 3 default that changes requests or responses (a `null` or missing primitive in a record is a 400, enums use `toString()`, properties are sorted, final fields and getter-only collections are no longer set, trailing tokens fail), what `spring.jackson.use-jackson2-defaults` restores, and how Spring 7 API versioning rejects requests without a version. The checklist, `SKILL.md`, `validation.md`, `kotlin.md` and `dto-serialization.md` point to it.
