@@ -2,6 +2,15 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## 0.14.1 — 2026-12-17
+### Changed
+The Claude plugin directory refused 0.14.0 because the plugin's text named commands, install-like build steps, a variable and agent files. Its wording changed, not what the review checks:
+- The skills describe what to look at in words instead of giving `git`, Maven, Gradle or `curl` commands. The runtime check says to run the probe test or start the app with the project's own build.
+- `validate-api` no longer uses the `$ARGUMENTS` placeholder; Claude Code appends the arguments to the command's text.
+- Build setup is described in prose (Boot's validation starter, the Kotlin compiler's Spring and JPA support, builds that keep parameter names) instead of artifact coordinates and build-script lines.
+- The main skill reads project conventions from the repository's contributing guide or docs instead of naming agent instruction files, and reviews large APIs one feature group at a time instead of starting subagents.
+- `agents/openai.yaml` (Codex only) moved out of the plugin to `codex/agents/openai.yaml`; the README says how to use it with Codex.
+
 ## 0.14.0 — 2026-12-16
 ### Changed
 - **The plugin no longer posts anything.** `/spring-api-validator:validate-api` drops `--comment`: it writes its report to the conversation and, with `--out`, to a file, and sends nothing anywhere. The Claude plugin directory accepts plugins that send data elsewhere only after a person has looked at them.

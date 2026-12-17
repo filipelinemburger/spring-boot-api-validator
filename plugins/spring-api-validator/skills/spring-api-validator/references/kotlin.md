@@ -12,6 +12,6 @@ Read when the project has Kotlin sources. Everything in the checklist still appl
 - `repo.findByIdOrNull(id)!!` → `NullPointerException` 500 instead of 404; use `?: throw ResponseStatusException(HttpStatus.NOT_FOUND)` (or the project's not-found exception).
 - A handler returning a nullable type (`fun get(): BookResponse?`) answers 200 with an empty body when it returns null — not 404.
 
-## Build setup (don't flag when present)
-- `jackson-module-kotlin` (data classes without default constructors need it), `kotlin-reflect`, the `kotlin("plugin.spring")` and `kotlin("plugin.jpa")` plugins (open classes, no-arg constructors for entities). The Spring Boot Gradle plugin turns on `-java-parameters` for Kotlin.
+## Already in a standard Spring Kotlin project (don't flag when present)
+- Jackson's Kotlin module (data classes without default constructors need it), Kotlin reflection, and the Kotlin compiler's Spring and JPA support (open classes, no-arg constructors for entities). Spring Boot's Gradle build keeps Kotlin parameter names.
 - JPA entities as `data class` are a smell (equals/hashCode over all properties, copy semantics) — Warning, not an Error, unless something triggers it.

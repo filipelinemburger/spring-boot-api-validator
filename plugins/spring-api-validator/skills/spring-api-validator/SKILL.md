@@ -9,11 +9,11 @@ Find real defects in a Spring REST API — things that silently don't work (vali
 
 ## Workflow
 
-1. **Scope.** The whole API, a controller, an endpoint, or a change (branch vs base: `git diff --name-only $(git merge-base <base> HEAD)` plus untracked files). For a change, review affected endpoints fully and look at the rest only for consistency. (`/spring-api-validator:validate-api` settles scope and output, then hands over here.)
+1. **Scope.** The whole API, a controller, an endpoint, or a change (the files a branch changed since it left its base, plus new files not yet committed). For a change, review affected endpoints fully and look at the rest only for consistency. (`/spring-api-validator:validate-api` settles scope and output, then hands over here.)
 
-2. **Stack and config, before judging anything.** From the build file: Spring Boot version, MVC vs WebFlux, Java/Kotlin, validation starter, Boot parent or Gradle plugin (`-parameters`), Lombok, Spring Data. Validation namespace (`javax` on Boot 2, `jakarta` on 3+). Global config: context/base path, which Jackson writes the JSON (Boot 4: Jackson 3 unless `spring.http.converters.preferred-json-mapper=jackson2`) and its config, `spring.jackson.*`, `spring.mvc.problemdetails.enabled`, `open-in-view`, path prefixes. Existing conventions: advice classes, error body, response envelope, path style — consistency with the codebase beats generic advice.
+2. **Stack and config, before judging anything.** From the build file: Spring Boot version, MVC vs WebFlux, Java/Kotlin, whether Bean Validation is on the classpath, whether the build keeps parameter names, Lombok, Spring Data. Validation namespace (`javax` on Boot 2, `jakarta` on 3+). Global config: context/base path, which Jackson writes the JSON (Boot 4: Jackson 3 unless `spring.http.converters.preferred-json-mapper=jackson2`) and its config, `spring.jackson.*`, `spring.mvc.problemdetails.enabled`, `open-in-view`, path prefixes. Existing conventions: advice classes, error body, response envelope, path style — consistency with the codebase beats generic advice.
 
-3. **Project rules.** `.api-validator.md` at the repo root (template: `references/project-rules-template.md`), or API conventions in `CLAUDE.md`/`AGENTS.md`/`CONTRIBUTING.md`/`docs/`. They override the generic guidance; when one conflicts with a real runtime defect, report the defect and mention the rule.
+3. **Project rules.** `.api-validator.md` at the repo root (template: `references/project-rules-template.md`), or API conventions in the repository's contributing guide or docs. They override the generic guidance; when one conflicts with a real runtime defect, report the defect and mention the rule.
 
 4. **Inventory.** Search the sources for `@(Get|Post|Put|Patch|Delete|Request)Mapping` and combine each with its class-level prefix; add functional routes (`RouterFunction`, `route()`, `coRouter {`) with their nested `path(...)`/`nest(...)` prefixes, and `server.servlet.context-path`/`spring.webflux.base-path`. Resolve constants yourself. List each in-scope endpoint with `file:line`.
 
@@ -25,7 +25,7 @@ Find real defects in a Spring REST API — things that silently don't work (vali
 
    **Facts reviews most often get wrong from memory** — check them against the project's versions before writing a finding that depends on them:
    - Spring 6.1+ (Boot 3.2+) validates constraints on `@PathVariable`/`@RequestParam`/`@RequestHeader` by itself; no class-level `@Validated` needed, and adding one switches to the AOP path (`ConstraintViolationException`, 500 unless handled). Before 6.1 they need class-level `@Validated`.
-   - The Boot Maven parent and Gradle plugin turn on `-parameters`; unnamed `@PathVariable`s only break without them, and only on 6.1+.
+   - Spring Boot's standard Maven and Gradle builds keep parameter names; unnamed `@PathVariable`s only break when a build drops them, and only on 6.1+.
    - Spring Data 3.x `deleteById` ignores a missing id; 2.x throws `EmptyResultDataAccessException`.
    - HEAD runs the GET handler, so a GET's side effects happen on HEAD too.
    - Global `@ControllerAdvice` also covers functional routes in WebFlux since Spring 6.0 and in WebMvc.fn since 5.3 (not on WebFlux 5.x, and never for advice scoped by package/type/annotation). Functional handlers never get Bean Validation on their bodies.
@@ -33,7 +33,7 @@ Find real defects in a Spring REST API — things that silently don't work (vali
    - Boot 4 serves JSON with Jackson 3 by default: Jackson 2 config (`com.fasterxml` `ObjectMapper` beans, `Jackson2ObjectMapperBuilderCustomizer`) no longer applies; `null` for a primitive, or a missing primitive in a record, is a 400; enums are read and written with `toString()`; unknown properties are still ignored. `spring.jackson.use-jackson2-defaults=true` restores the 2.x defaults.
    - `ResponseStatusException` gives a ProblemDetail body only with `spring.mvc.problemdetails.enabled` or a matching advice; otherwise Boot's `/error` body, without the reason by default.
 
-   **Large APIs** (30+ endpoints): if you can run subagents, split controllers into feature groups and review them in parallel. Give each the stack facts, the app-wide answers and this skill's checklist; ask for inventory rows and findings with `file:line` and quoted code, not a report. Re-open the code for every Error yourself before it goes into the report.
+   **Large APIs** (30+ endpoints): split controllers into feature groups and review one group at a time, keeping the stack facts and the app-wide answers at hand. For each group, write down inventory rows and findings with `file:line` and quoted code before moving on. Re-open the code for every Error before it goes into the report.
 
 6. **Runtime check (optional).** Only if asked, or when a finding can only be settled by running code: follow `references/runtime-check.md`. Local or test instances only; write requests only against local data.
 
@@ -68,7 +68,7 @@ Find real defects in a Spring REST API — things that silently don't work (vali
 
 **Keep it tight**: Problem and Fix one or two sentences each; one finding per root cause, grouping repeats ("`@Valid` missing on 4 handlers: …"); inventory rows only for endpoints in scope; no generic advice that doesn't point at a line; don't repeat findings in the summary beyond counts and the top two or three. "Does" in the inventory is the classified behaviour (read, create, replace, partial update, delete, action). Keep every count consistent with what it counts, and count each finding at its own severity.
 
-**Severity.** Error: wrong behaviour now — validation that never runs, a binding that throws 500, a safe verb with side effects, data loss, exposed secrets, a handler answering every verb. Warning: works but breaks its contract — wrong verb or status, entity exposure, inconsistent errors, missing 404. Suggestion: naming, style, polish. Rate by what happens today: a defect no current path reaches (a recursive `hashCode` nothing calls) is a Warning at most, with the trigger named.
+**Severity.** Error: wrong behaviour now — validation that never runs, a binding that throws 500, a safe verb with side effects, data loss, sensitive data in responses, a handler answering every verb. Warning: works but breaks its contract — wrong verb or status, entity exposure, inconsistent errors, missing 404. Suggestion: naming, style, polish. Rate by what happens today: a defect no current path reaches (a recursive `hashCode` nothing calls) is a Warning at most, with the trigger named.
 
 **"Looks good" is a claim too.** Give evidence, and acknowledge guards that already work (a sequential repeat rejected with 409) so the reader knows which risks remain. For ownership, name each write's exact check: when sibling writes use a narrower check (`requireManagedClub` vs `requireOwned` + `requireInSave`), the broader one is a finding.
 
