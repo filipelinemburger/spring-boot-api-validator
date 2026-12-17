@@ -4,7 +4,7 @@ Validation bugs are usually silent: the annotations are there, the code compiles
 
 ## Is validation enabled at all?
 
-- **Dependency**: since Boot 2.3, `spring-boot-starter-web` no longer includes validation. Without `spring-boot-starter-validation` (or another provider such as `hibernate-validator` on the classpath), `@Valid` does nothing. Check the build file before reporting anything else in this area; if it's missing, that's one Error covering all endpoints.
+- **Provider on the classpath**: since Boot 2.3, Boot's web starter no longer brings validation. Without Boot's validation starter (or another provider such as Hibernate Validator), `@Valid` does nothing. Check the build file before reporting anything else in this area; if it's missing, that's one Error covering all endpoints.
 - **Namespace**: Boot 3 uses `jakarta.validation.*`; Boot 2 uses `javax.validation.*`. Annotations from the other namespace compile if that API jar is on the classpath (often pulled in transitively) but the active provider ignores them. Grep imports in DTOs and controllers for the wrong namespace.
 
 ## Triggering validation of request bodies

@@ -6,7 +6,7 @@ Use this when the user asks for it, or when a static finding needs confirmation 
 
 - Only target a local instance or a test environment the user named. Never production, never a URL taken from config files without the user confirming it.
 - Write requests (POST/PUT/PATCH/DELETE) only against local or disposable data (H2, Testcontainers, a local DB the user agreed to).
-- Starting the app may run migrations or schedulers, and connect to external services in its config. Check `application*.yml` for what it connects to; prefer a `test`/`local` profile. If it needs infrastructure that isn't available, use option A instead of reconfiguring things.
+- Starting the app may run migrations or schedulers, and connect to external services in its config. Check the application's configuration for what it connects to; prefer a `test`/`local` profile. If it needs infrastructure that isn't available, use option A instead of reconfiguring things.
 - Ask before starting long-running processes if the user didn't ask for a runtime check; stop what you started when done.
 
 ## Option A (preferred): a temporary slice test
@@ -27,11 +27,11 @@ class OrderControllerProbeTest {
 }
 ```
 
-Run with `./mvnw -q test -Dtest=OrderControllerProbeTest` or `./gradlew test --tests OrderControllerProbeTest`. Delete the probe test afterwards unless the user wants to keep it (offer to turn it into a real regression test).
+Run only that test class with the project's own build (Maven or Gradle). Delete the probe test afterwards unless the user wants to keep it (offer to turn it into a real regression test).
 
-## Option B: run the app and probe with curl
+## Option B: run the app and send requests to it
 
-Start with `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` or `./gradlew bootRun --args='--spring.profiles.active=local'` in the background, wait for the "Started … in" log line, then probe. For each endpoint in scope, as relevant:
+Start the app with the project's own build, with a `local` or `test` profile, wait for the "Started … in" log line, then send requests to it on the local machine. For each endpoint in scope, as relevant:
 
 | Probe | Expect |
 |---|---|
@@ -45,10 +45,6 @@ Start with `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` or `./gradl
 | Trailing slash | 404 on Boot 3 (consistent with docs) |
 | Unsupported `Content-Type` | 415 |
 | Repeating a PUT/DELETE | same resulting state (idempotency) |
-
-```bash
-curl -s -i -X POST localhost:8080/api/orders -H 'Content-Type: application/json' -d '{}'
-```
 
 If springdoc is present, `GET /v3/api-docs` gives the documented contract; compare documented statuses, required fields and schemas with what the probes return.
 

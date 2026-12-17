@@ -2,9 +2,9 @@
 
 Reviews the REST API of a Spring Boot application (Java or Kotlin, Spring MVC or WebFlux) and reports what is actually broken, with `file:line`, the runtime consequence, a fix and a confidence level for each finding. It reads what each endpoint *does* — tracing handlers into services and repositories — and compares that with what the API *claims*: HTTP verbs and statuses, parameter binding, Bean Validation, request/response DTOs and Jackson, error handling, resource ownership, database column limits and, when the project publishes one, its OpenAPI/Swagger contract. It is version-aware (Spring Boot 2.x to 4.x) and follows the team's own rules from an optional `.api-validator.md`.
 
-## Install
+## Where to get it
 
-Install it from the Claude plugin directory, or from its own `spring-tools` marketplace as described in the repository README.
+It is in the Claude plugin directory, and in its own `spring-tools` marketplace described in the repository README.
 
 ## Use
 
@@ -15,10 +15,10 @@ The plugin is instructions and reference files only. The project's repository al
 
 ## What it runs, reads and sends
 
-- **The review** reads the project's code, build files, configuration, migrations and OpenAPI specs through Claude Code's normal tools, and may run read-only `git` commands (`diff`, `merge-base`, `ls-files`, `blame`) to find what a branch changed. It writes a report file only when you ask for one (`--out`), and changes code only if you ask it to apply fixes.
+- **The review** reads the project's code, build files, configuration, migrations and OpenAPI specs through Claude Code's normal tools, and may read the repository's history to find what a branch changed. It writes a report file only when you ask for one (`--out`), and changes code only if you ask it to apply fixes.
 - **Optional runtime check**: only when you ask for it (or approve it for a finding that needs it), it may start the application locally and send HTTP requests to that local or test instance — never to other hosts, and write requests only against local data.
 - **Nothing is sent anywhere**: the plugin posts no comments, uploads nothing and calls no outside service. To get reviews as pull-request comments, use the example GitHub workflow in the repository; the posting is done by that workflow, not by the plugin.
-- **No bundled programs**, no telemetry, no data collection, no credentials or tokens read or stored by the plugin.
+- **No bundled programs**, no telemetry, no data collection.
 
 ## License
 

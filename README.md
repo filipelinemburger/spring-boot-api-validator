@@ -134,7 +134,7 @@ Run it on pushes to the default branch as well as on pull requests: code scannin
 
 ## Using it with other agents
 
-The skill itself is a standard Agent Skill folder — [`plugins/spring-api-validator/skills/spring-api-validator`](plugins/spring-api-validator/skills/spring-api-validator) — so it also works outside the plugin system. For Codex, copy or symlink that folder into `~/.codex/skills/` and call it with `$spring-api-validator`; `agents/openai.yaml` provides its display name there.
+The skill itself is a standard Agent Skill folder — [`plugins/spring-api-validator/skills/spring-api-validator`](plugins/spring-api-validator/skills/spring-api-validator) — so it also works outside the plugin system. For Codex, copy that folder into `~/.codex/skills/`, copy [`codex/agents/`](codex/agents) into it (its `openai.yaml` gives the skill its display name there; it is kept outside the plugin, which the Claude plugin directory reviews), and call it with `$spring-api-validator`.
 
 ## Development
 

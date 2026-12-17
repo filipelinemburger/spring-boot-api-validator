@@ -9,14 +9,14 @@ disable-model-invocation: true
 
 A thin entry point with arguments. The review itself is done by the main skill of this plugin, which lives next to this one: `../spring-api-validator/SKILL.md` relative to this skill's base directory. Read that file now and follow its workflow; its `references/` paths are relative to its own folder.
 
-Arguments: `$ARGUMENTS`
+The command's arguments are given at the end of this text.
 
 ## 1. Parse the arguments
 
 | Argument | Meaning |
 |---|---|
 | *(none)* | The whole API of the project in the current directory. |
-| `--diff [base]` | Only what the current branch changes compared with `base` (default: the remote's default branch, e.g. `origin/main`; find it with `git symbolic-ref refs/remotes/origin/HEAD`). Include uncommitted changes. |
+| `--diff [base]` | Only what the current branch changes compared with `base` (default: the remote's default branch, e.g. `origin/main`). Include uncommitted changes. |
 | `--errors-only` | Report Errors only; skip Warnings and Suggestions. |
 | `--out <file>` | Also write the report to this file. |
 | anything else | A scope: a controller (`OrderController`), an endpoint (`POST /orders`), a package or a path. |
@@ -27,8 +27,8 @@ If something is ambiguous (two controllers match), pick the most likely one and 
 
 With `--diff`:
 
-1. `git merge-base <base> HEAD`, then `git diff --name-only <merge-base>` plus untracked files (`git ls-files --others --exclude-standard`) give the changed files.
-2. In scope: every endpoint whose controller changed, plus every endpoint that reads or returns a changed DTO, calls a changed service/repository method, or is affected by a changed advice, security config, Jackson/MVC config or `application*.yml`. Use the main skill's inventory step and a search for the changed types to find them.
+1. The changed files are those that differ between the point where the branch left `base` and the working tree, plus new files not yet committed.
+2. In scope: every endpoint whose controller changed, plus every endpoint that reads or returns a changed DTO, calls a changed service/repository method, or is affected by a changed advice, security config, Jackson/MVC config or an application configuration file. Use the main skill's inventory step and a search for the changed types to find them.
 3. Do the mechanical checks from the main skill's step 4 on the changed files first; they're where a change most often slips.
 4. Review the endpoints in scope with the full workflow — the main skill's checklist (plus `kotlin.md`/`webflux.md` when they apply), opening detail files to settle specific findings. A diff is a smaller scope, not a lighter check. Look at the rest of the API only to judge consistency (a new endpoint that breaks an existing convention).
 5. For every new or changed write endpoint, write down which authorization check it performs (e.g. `requireOwned` + `requireInSave`) and which check the existing write endpoints on the same kind of resource perform (e.g. `requireManagedClub`). A new endpoint with a weaker check than its siblings is an Error even when the code compiles and the save-level ownership is right. New endpoints are where these gaps appear.
@@ -37,7 +37,7 @@ If nothing in the diff touches the API (no controllers, DTOs, services they call
 
 ## 3. Report
 
-Use the main skill's report format, with **Scope** naming the base and the number of changed files. With `--errors-only`, keep only the Errors section and the inventory rows that have an Error. In a diff review, mark findings that existed before this change as "pre-existing" (check with `git blame` or by comparing with the base) and keep them out of the counts in the summary — a pull request shouldn't be blamed for old code, but the reader should know about it.
+Use the main skill's report format, with **Scope** naming the base and the number of changed files. With `--errors-only`, keep only the Errors section and the inventory rows that have an Error. In a diff review, mark findings that existed before this change as "pre-existing" (check the file's history or compare with the base) and keep them out of the counts in the summary — a pull request shouldn't be blamed for old code, but the reader should know about it.
 
 Write the report to `--out` if given, and always show it in the final message.
 

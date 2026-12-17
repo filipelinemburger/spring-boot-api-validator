@@ -14,14 +14,14 @@ One line per check: what to look for → what happens at runtime → default sev
 - Non-idempotent action with read-check-write and no `@Version`/lock/unique constraint → double submit runs twice → W (likely). A "complete" step that doesn't re-check the world still matches the stored offer (seller still owns item) → **E** if money moves. Acknowledge working sequential guards (status check → 409).
 
 ## Parameters & binding  (→ parameters.md)
-- `@PathVariable` name not in the URI template → `MissingPathVariableException` → 500 **E**. Unnamed params break only without `-parameters` on Spring 6.1+ (Boot parent/Gradle plugin set it).
+- `@PathVariable` name not in the URI template → `MissingPathVariableException` → 500 **E**. Unnamed params break only when the build drops parameter names, on Spring 6.1+ (Spring Boot's standard Maven and Gradle builds keep them).
 - `required = false` on a primitive (Java `int`, Kotlin non-null `Int`) without `defaultValue` → 500 when absent **E**.
 - Missing required param → 400; wrong type → 400; enum params are case-sensitive.
 - Date params without `@DateTimeFormat` (and no `spring.mvc.format.*`): ISO fails before 6.0 (Boot 2.x) → W; 6.0+ falls back to ISO → S.
 - Two `@RequestBody`s → **E**. Two equally specific patterns (`/{id}` vs `/{name}`) → ambiguous 500 **E**. Context/base path and `configurePathMatch` prefixes change real URLs.
 
 ## Bean Validation  (→ validation.md)
-- No `spring-boot-starter-validation` → nothing validates **E**. `javax.validation` on Boot 3 / `jakarta.validation` on Boot 2 → silently ignored **E**.
+- No Bean Validation provider on the classpath (Boot's validation starter or Hibernate Validator) → nothing validates **E**. `javax.validation` on Boot 3 / `jakarta.validation` on Boot 2 → silently ignored **E**.
 - `@RequestBody` without `@Valid`/`@Validated` → constraints never run **E**. `BindingResult` param never checked → **E**.
 - Nested object / list elements without `@Valid` (field or `List<@Valid T>`) → not cascaded **E**.
 - Constraint on unsupported type (`@NotBlank`/`@Pattern`/`@Email` on non-String, `@Size` on number) → `UnexpectedTypeException` 500 once validation runs **E**.

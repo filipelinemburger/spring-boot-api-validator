@@ -1,13 +1,13 @@
 # Version-dependent behaviour
 
-Read the Spring Boot version from the build file (parent version, `org.springframework.boot` plugin version, or the `spring-boot-dependencies` BOM) and use this table before reporting a version-dependent finding. Spring Framework version follows Boot: Boot 2.7 → Framework 5.3, Boot 3.0 → 6.0, 3.1 → 6.0, 3.2 → 6.1, 3.3 → 6.1, 3.4 → 6.2, 3.5 → 6.2, 4.0 → 7.0, 4.1 → 7.0, 4.2 → 7.1.
+Read the Spring Boot version from the build file (the Boot parent's version, the Boot Gradle version, or the imported Boot dependency list) and use this table before reporting a version-dependent finding. Spring Framework version follows Boot: Boot 2.7 → Framework 5.3, Boot 3.0 → 6.0, 3.1 → 6.0, 3.2 → 6.1, 3.3 → 6.1, 3.4 → 6.2, 3.5 → 6.2, 4.0 → 7.0, 4.1 → 7.0, 4.2 → 7.1.
 
 | Topic | Boot 2.x (Spring 5.3) | Boot 3.0–3.1 (Spring 6.0) | Boot 3.2+ (Spring 6.1+) |
 |---|---|---|---|
 | Validation / Servlet / JPA namespace | `javax.*` | `jakarta.*` | `jakarta.*` |
 | Java baseline | 8+ | 17+ | 17+ |
 | Validation starter needed | yes (since 2.3) | yes | yes |
-| Parameter names without `-parameters` | work (debug info fallback) | work, with a deprecation warning | **fail → 500** (Boot parent / Gradle plugin set the flag) |
+| Parameter names when the build drops them | work (debug info fallback) | work, with a deprecation warning | **fail → 500** (Boot's standard Maven and Gradle builds keep them) |
 | Trailing slash `/orders/` matches `/orders` | yes | **no** | no |
 | Constraints on `@PathVariable`/`@RequestParam` | need class-level `@Validated`; `ConstraintViolationException` (500 unless handled) | same as 2.x | **built-in** method validation → `HandlerMethodValidationException` (400); class-level `@Validated` switches back to the AOP path |
 | `ProblemDetail` (RFC 7807/9457) | not available | available; `spring.mvc.problemdetails.enabled` | available |
@@ -37,5 +37,5 @@ Read the Spring Boot version from the build file (parent version, `org.springfra
 Notes:
 - **Boot 2.x is out of open-source support** (2.7 OSS support ended in 2023). Mention once in the summary as context, not as a finding per endpoint, and don't recommend Boot 3-only features (like `ProblemDetail`) as fixes for a Boot 2 project — offer the Boot 2 equivalent and, optionally, note the upgrade path.
 - **WebFlux** projects: replace servlet-specific advice (context path, `HttpServletRequest`) with the reactive equivalents; validation and Jackson rules are the same.
-- **Kotlin**: check `jackson-module-kotlin` is present (Boot adds it with the Kotlin starter setup); without it, data classes without default values can't be deserialized.
+- **Kotlin**: check `jackson-module-kotlin` is present (start.spring.io includes it for Kotlin projects); without it, data classes without default values can't be deserialized.
 - If the version can't be determined (multi-module build with the version elsewhere), find the parent POM/version catalog; if still unknown, state the assumption in the report.
