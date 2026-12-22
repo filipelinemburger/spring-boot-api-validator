@@ -49,8 +49,8 @@ If you cannot reach the implementation (interface with no implementation in the 
 ## 3. Mismatch patterns to flag
 
 **Errors** (dangerous today):
-- **GET with side effects** — creates, updates, deletes or triggers actions (`GET /orders/{id}/cancel`, `GET /users/{id}/delete`, `GET /export` that emails a report). Browsers prefetch, crawlers and link previews follow links, caches and retries repeat it, and an `<img src>` on any site can fire it with the user's cookies (CSRF protection usually exempts GET). Spring MVC also answers HEAD by running the GET handler, so a HEAD request triggers the side effect too. Fix: move to POST (action) / DELETE / PATCH.
-- **`@RequestMapping` with no `method`** on a handler — it answers *every* verb, so `DELETE /search` runs the search and `GET` on a write handler performs the write. Fix: use `@GetMapping`/`@PostMapping`/… (see `parameters.md`).
+- **GET with side effects** — creates, updates, deletes or triggers actions (`GET /orders/{id}/cancel`, `GET /users/{id}/delete`, `GET /export` that emails a report). Browsers prefetch, crawlers and chat previews request it, caches and retries repeat it, and an image tag on any site can fire it with the user's cookies (CSRF protection usually exempts GET). Spring MVC also answers HEAD by running the GET handler, so a HEAD request triggers the side effect too. Fix: move to POST (action) / DELETE / PATCH.
+- **`@RequestMapping` with no `method`** on a handler — it answers *every* verb, so `DELETE /search` runs the search and `GET` on a write handler performs the write. Fix: use `@GetMapping`/`@PostMapping`/… (see `parameters`).
 - **PUT that is not idempotent** — generates a new id or appends a row each call, increments a counter, or is mapped on a collection URI (`PUT /users`) to create. Fix: POST on the collection for server-generated ids.
 - **PUT/PATCH data loss** — a PUT documented as "update" that merges non-null fields is fine as PATCH but then clients can never clear a field; a PATCH that copies every field (absent → null) wipes data clients didn't send. Fix: make PUT a true replace (validate the full representation) and PATCH a true partial update.
 

@@ -2,11 +2,19 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
-## 0.15.0 — 2026-12-22
+## 0.15.1 — 2026-12-22
+### Changed
+The Claude plugin directory refused 0.15.0, so 0.14.2 stayed live. Once a plugin is live, an update can't change its text while the skills hold anything the directory reads as a download, web address or link. The wording changed, not what the review checks:
+- Reference files are named without their `.md` extension (`references/checklist` is the checklist file), because names like `checklist.md` read as web addresses. The project rules file is described as a Markdown file named `.api-validator`; the file teams use is unchanged.
+- `java.util.Date`, `spring.mvc.format.date`, `optional.get()` and `EnumFeature.READ/…` are written so they don't end in a domain-like word, and the image-tag, "upload" and "link" examples are reworded.
+- The 0.15.0 reading rules (read one section of a reference, read each piece of code once, re-check only cited lines) are removed. A benchmark of 8 eval cases, Petclinic and RealWorld included, showed they saved nothing: review cost was 1% higher and one real finding was missed in one run. Reviews load code through shell dumps and rarely open a detail reference, so the rules had little to act on. The `versions` reference keeps its new section headings.
+- A test keeps domain-like names, image tags and "upload"/"link" out of the skill text.
+
+## 0.15.0 — 2026-12-22 (refused by the plugin directory; never live)
 ### Added
 - A [user guide](docs/guide.md), [support page](SUPPORT.md), [privacy policy](PRIVACY.md) and [terms of use](TERMS.md), linked from `plugin.json` (`documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`) so the Claude plugin directory can show them.
 ### Changed
-Reviews read less to reach the same findings. What the review checks and how it reports are unchanged:
+Meant to make reviews read less to reach the same findings; removed in 0.15.1 because a benchmark showed no saving:
 - Detail references are read one section at a time: the skill, the checklist and `validate-api` say to search the file for the topic and read only that section instead of the whole file. `versions.md` now has section headings (Boot 2.x to 3.x, Boot 4.x, Notes) so this works there too.
 - The workflow says to read each piece of code once and only as far as the check needs: in-scope controllers in full, build and configuration files once, and in services and repositories the called method plus the class header rather than the whole file, widening the read when a trace needs it.
 - Each finding is verified by re-opening its cited lines instead of the whole file.

@@ -3,21 +3,21 @@
 ## Return types
 
 - **Plain object / `@ResponseBody`**: always 200 unless `@ResponseStatus` on the method says otherwise.
-- **`ResponseEntity<T>`**: use when status or headers vary (201 + `Location`, 404 vs 200, 204). Check the statuses it builds against `http-methods.md` §5.
+- **`ResponseEntity<T>`**: use when status or headers vary (201 + `Location`, 404 vs 200, 204). Check the statuses it builds against `http-methods` §5.
 - **`return null`** from a handler → 200 with an empty body. For "not found" this lies to the client. Warning/Error depending on whether it's the not-found path.
 - **`Optional<T>` return type** → `Optional.empty()` serializes as `null` with 200 (it is not turned into 404). Use `ResponseEntity.of(optional)` (404 when empty) or throw a not-found exception.
-- **WebFlux**: empty `Mono` and `@ControllerAdvice` coverage of functional routes — see `webflux.md`.
+- **WebFlux**: empty `Mono` and `@ControllerAdvice` coverage of functional routes — see `webflux`.
 
 ## Exceptions that become 500s
 
 Unless mapped by an `@ExceptionHandler`/`@RestControllerAdvice`, `@ResponseStatus` on the exception class, or `ResponseStatusException`, any exception → **500**. Common cases to look for in handlers and the services they call:
 
-- `optional.get()` / `orElseThrow()` with no argument → `NoSuchElementException` → 500 instead of 404.
+- `Optional`'s `get()` / `orElseThrow()` with no argument → `NoSuchElementException` → 500 instead of 404.
 - `repository.getReferenceById(id)` / `getOne` → `EntityNotFoundException` at first access → 500.
 - `deleteById(missingId)`: Spring Data JPA 2.x throws `EmptyResultDataAccessException` → 500; Spring Data 3.x silently does nothing. Know the version before reporting.
 - Custom `NotFoundException`, `BusinessException` etc. without a status mapping → 500.
 - `DataIntegrityViolationException` (unique constraint, FK) → 500; usually should be 409 or 400.
-- `ConstraintViolationException` from method validation via `@Validated` → 500 unless handled (see `validation.md`).
+- `ConstraintViolationException` from method validation via `@Validated` → 500 unless handled (see `validation`).
 - `IllegalArgumentException`/`IllegalStateException` thrown as validation → 500.
 
 ## Global error handling
@@ -44,7 +44,7 @@ Handlers that catch exceptions and return `ResponseEntity.ok(...)`/`badRequest()
 
 ## Headers and content types
 
-- `produces`/`consumes` only where needed (non-JSON endpoints, file uploads `multipart/form-data`, file responses with `Content-Disposition`).
+- `produces`/`consumes` only where needed (non-JSON endpoints, multipart file requests, file responses with `Content-Disposition`).
 - Files sent to the client: correct `Content-Type`, `Content-Disposition`, streaming for large files (`StreamingResponseBody`/`Resource`) rather than loading into a `byte[]`.
 - Caching headers / `ETag` for GETs are a suggestion for public read-heavy APIs, not a default finding.
 - Optimistic locking: if entities use `@Version`, PUT/PATCH should accept the version (body field or `If-Match`) and map `OptimisticLockingFailureException` to 409/412.

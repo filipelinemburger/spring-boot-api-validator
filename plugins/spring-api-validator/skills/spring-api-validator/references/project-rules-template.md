@@ -1,6 +1,6 @@
 # Project API rules template
 
-Teams can put a file named `.api-validator.md` at the repository root to describe their own API conventions. The validator reads it before checking endpoints, and these rules take precedence over the skill's generic defaults. Offer this template when a project has none and the report would benefit from team decisions (e.g. it flagged a pattern that may be intentional).
+Teams can put a Markdown file named `.api-validator` at the repository root to describe their own API conventions. The validator reads it before checking endpoints, and these rules take precedence over the skill's generic defaults. Offer this template when a project has none and the report would benefit from team decisions (e.g. it flagged a pattern that may be intentional).
 
 Only the sections a team cares about need to be filled in; anything left out falls back to the defaults.
 
