@@ -2,6 +2,8 @@
 
 Read the Spring Boot version from the build file (the version of the Boot parent, of Boot's build plugin, or of the imported Boot dependency list) and use this table before reporting a version-dependent finding. Spring Framework version follows Boot: Boot 2.7 → Framework 5.3, Boot 3.0 → 6.0, 3.1 → 6.0, 3.2 → 6.1, 3.3 → 6.1, 3.4 → 6.2, 3.5 → 6.2, 4.0 → 7.0, 4.1 → 7.0, 4.2 → 7.1.
 
+## Boot 2.x to 3.x
+
 | Topic | Boot 2.x (Spring 5.3) | Boot 3.0–3.1 (Spring 6.0) | Boot 3.2+ (Spring 6.1+) |
 |---|---|---|---|
 | Validation / Servlet / JPA namespace | `javax.*` | `jakarta.*` | `jakarta.*` |
@@ -16,6 +18,8 @@ Read the Spring Boot version from the build file (the version of the Boot parent
 | Spring Data `deleteById(missing)` | throws `EmptyResultDataAccessException` (Data 2.x) | silently ignores (Data 3.x) | silently ignores |
 | `Page<T>` JSON serialization | serialized as-is (verbose) | as-is | 3.3+: warning, use `PagedModel` / `VIA_DTO` |
 | `spring.jpa.open-in-view` default | true (warns) | true (warns) | true (warns) |
+
+## Boot 4.x
 
 **Boot 4.x (Spring Framework 7, Security 7, Data 4, Hibernate 7, Java 17+)** — Boot 4.0 → Framework 7.0 and Jackson 3.0, 4.1 → 7.0 and 3.1, 4.2 → 7.1 and 3.1. It builds on the 3.2+ column: method validation, parameter names from the compiler only, no trailing-slash match, Data's silent `deleteById`, `Page<T>` serialized as-is by default, `spring.mvc.problemdetails.enabled` off by default all carry over. What changes for a review (confirm against the dependency tree when a finding depends on one):
 
@@ -34,7 +38,8 @@ Read the Spring Boot version from the build file (the version of the Boot parent
 - `HttpStatus.UNPROCESSABLE_ENTITY` is superseded by `UNPROCESSABLE_CONTENT` (same 422).
 - Spring Security 7 still authorises every dispatcher type, so the error-dispatch problem in `responses-errors.md` applies.
 
-Notes:
+## Notes
+
 - **Boot 2.x is out of open-source support** (2.7 OSS support ended in 2023). Mention once in the summary as context, not as a finding per endpoint, and don't recommend Boot 3-only features (like `ProblemDetail`) as fixes for a Boot 2 project — offer the Boot 2 equivalent and, optionally, note the upgrade path.
 - **WebFlux** projects: replace servlet-specific advice (context path, `HttpServletRequest`) with the reactive equivalents; validation and Jackson rules are the same.
 - **Kotlin**: check Jackson's Kotlin module is among the dependencies (Spring Initializr includes it for Kotlin projects); without it, data classes without default values can't be deserialized.

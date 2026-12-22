@@ -67,6 +67,15 @@ class PluginFolderTest(unittest.TestCase):
                     with self.subTest(f"{rel}:{n}"):
                         self.assertIsNone(flagged.search(line), line)
 
+    def test_listing_links_point_at_files_in_this_repository(self):
+        # The directory shows these links; each must be a page that exists on the main branch.
+        plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+        prefix = plugin["repository"] + "/blob/main/"
+        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl"):
+            with self.subTest(key):
+                self.assertTrue(plugin[key].startswith(prefix), plugin[key])
+                self.assertTrue((ROOT / plugin[key][len(prefix):]).is_file(), plugin[key])
+
     def test_readme_long_enough_and_versions_match(self):
         readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
         self.assertGreaterEqual(len(readme.split()), 40)

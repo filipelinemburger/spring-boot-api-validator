@@ -2,6 +2,15 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## 0.15.0 — 2026-12-22
+### Added
+- A [user guide](docs/guide.md), [support page](SUPPORT.md), [privacy policy](PRIVACY.md) and [terms of use](TERMS.md), linked from `plugin.json` (`documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`) so the Claude plugin directory can show them.
+### Changed
+Reviews read less to reach the same findings. What the review checks and how it reports are unchanged:
+- Detail references are read one section at a time: the skill, the checklist and `validate-api` say to search the file for the topic and read only that section instead of the whole file. `versions.md` now has section headings (Boot 2.x to 3.x, Boot 4.x, Notes) so this works there too.
+- The workflow says to read each piece of code once and only as far as the check needs: in-scope controllers in full, build and configuration files once, and in services and repositories the called method plus the class header rather than the whole file, widening the read when a trace needs it.
+- Each finding is verified by re-opening its cited lines instead of the whole file.
+
 ## 0.14.2 — 2026-12-22
 ### Changed
 The Claude plugin directory refused 0.14.1 for text that still named build tools, a compiler flag, a shell command and a web address. Again only the wording changed, not what the review checks:
