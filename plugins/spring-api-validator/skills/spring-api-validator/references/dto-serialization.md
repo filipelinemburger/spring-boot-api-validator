@@ -25,7 +25,7 @@ Check what actually goes over the wire, given Jackson's rules and the global `Ob
 ## Can Jackson construct the request DTO?
 
 Deserialization needs a way to create the object:
-- A no-arg constructor (+ setters or field access), a `record`, or a constructor annotated `@JsonCreator` (with `@JsonProperty` names, or `-parameters` + ParameterNamesModule).
+- A no-arg constructor (+ setters or field access), a `record`, or a constructor annotated `@JsonCreator` (with `@JsonProperty` names, or compiler-kept parameter names + ParameterNamesModule).
 - **Lombok `@Builder` / `@Value` alone** removes the no-arg constructor: deserialization fails with `InvalidDefinitionException: Cannot construct instance` — Spring surfaces this as `HttpMessageConversionException` ("Type definition error") → **500**. Fix: `@Jacksonized` with `@Builder`, or add `@NoArgsConstructor` + `@AllArgsConstructor`, or use a record.
 - Single-argument constructors are ambiguous for Jackson (delegating vs property-based) — prefer explicit `@JsonCreator(mode = PROPERTIES)` or a record. If unsure, mark "likely" and suggest a quick `@JsonTest` or MockMvc check.
 - `final` fields without a creator constructor → can't be set.

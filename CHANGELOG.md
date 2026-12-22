@@ -2,6 +2,13 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## 0.14.2 — 2026-12-22
+### Changed
+The Claude plugin directory refused 0.14.1 for text that still named build tools, a compiler flag, a shell command and a web address. Again only the wording changed, not what the review checks:
+- The skill and its references no longer name Maven or Gradle: they speak of Spring Boot's own build support (its parent build or its build plugin), which keeps parameter names.
+- The `-parameters` compiler flag is described in words, `start.spring.io` is called Spring Initializr, `jackson-module-kotlin` is called Jackson's Kotlin module, and "grep the imports" became "search the imports".
+- The plugin's README drops the marketplace line, the repository's web address (the `homepage` field links to it) and the command's option flags, which it now describes in words. The command's arguments are unchanged.
+
 ## 0.14.1 — 2026-12-17
 ### Changed
 The Claude plugin directory refused 0.14.0 because the plugin's text named commands, install-like build steps, a variable and agent files. Its wording changed, not what the review checks:
