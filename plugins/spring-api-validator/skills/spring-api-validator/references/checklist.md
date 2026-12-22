@@ -1,6 +1,6 @@
 # Review checklist
 
-One line per check: what to look for → what happens at runtime → default severity (E Error, W Warning, S Suggestion). `→ file §` points to the detail; open it only to settle a finding you're unsure about (the runtime behaviour, the severity, or the right fix). Severity is a default: rate by what happens in this code today.
+One line per check: what to look for → what happens at runtime → default severity (E Error, W Warning, S Suggestion). `→ file §` points to the detail; open it only to settle a finding you're unsure about (the runtime behaviour, the severity, or the right fix), and read only the section that settles it: search the file for the topic and read to the next heading. Severity is a default: rate by what happens in this code today.
 
 ## HTTP methods, statuses, URIs  (→ http-methods.md)
 - Classify each handler by tracing service/repository calls: read / create / replace / partial update / delete / action. Writes hide in JPA dirty checking (setters on managed entities in a non-readOnly `@Transactional`), `@Modifying` queries, events, emails, external calls.

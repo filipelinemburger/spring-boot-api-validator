@@ -13,7 +13,7 @@ A Claude Code plugin (and Agent Skill) that reviews the REST API of a Spring Boo
 - **Ownership and business rules** — every id scoped to the caller, the same rule enforced on every path, double-submission of money-moving actions.
 - **API contract** — when the project publishes an OpenAPI/Swagger spec (or uses springdoc annotations): documented operations that don't exist, documented statuses the code doesn't return, required fields it doesn't enforce, and field names or types that differ between the spec and the JSON.
 
-It covers Java and Kotlin, Spring MVC and WebFlux (annotated controllers and functional routes), is version-aware (Spring Boot 2.x, 3.0–3.1, 3.2+, 4.x), reads the project's global config before judging anything, and follows your team's own conventions when you write them down. Besides the review, this repository has a fast [standalone checker](#quick-check-no-ai-ci-friendly), a [`/validate-api` command](#the-validate-api-command) for branches and pull requests, and [GitHub Actions](#github-actions). See the [changelog](CHANGELOG.md) for what changed in each version.
+It covers Java and Kotlin, Spring MVC and WebFlux (annotated controllers and functional routes), is version-aware (Spring Boot 2.x, 3.0–3.1, 3.2+, 4.x), reads the project's global config before judging anything, and follows your team's own conventions when you write them down. Besides the review, this repository has a fast [standalone checker](#quick-check-no-ai-ci-friendly), a [`/validate-api` command](#the-validate-api-command) for branches and pull requests, and [GitHub Actions](#github-actions). See the [user guide](docs/guide.md) for how to run a review and read its report, and the [changelog](CHANGELOG.md) for what changed in each version.
 
 ## Install
 
@@ -154,6 +154,13 @@ The skill itself is a standard Agent Skill folder — [`plugins/spring-api-valid
 - Checker precision is measured on public projects: the last sweep ran all rules over 13 open-source Spring Boot apps and fixed every false alarm found, each with a regression test.
 - `.github/workflows/ci.yml` runs the unit tests, validates the plugin and marketplace, and runs this repository's own action on an eval app to check its outputs and failure behaviour.
 - `tests/test_quick_check.py` (repository root) runs the quick checker against the eval apps and asserts every planted mechanical defect is found and the clean app stays quiet; `tests/test_plugin_folder.py` keeps the plugin folder within the Claude plugin directory's rules (Markdown, JSON, YAML and images only, no `#!` files). Run both with `python3 -m unittest discover tests`.
+
+## Support and policies
+
+- [User guide](docs/guide.md): running a review, reading the report, team rules, troubleshooting
+- [Support](SUPPORT.md): getting help, reporting a wrong finding or a security problem
+- [Privacy policy](PRIVACY.md): what is read and where it goes
+- [Terms of use](TERMS.md)
 
 ## License
 
