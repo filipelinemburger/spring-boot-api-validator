@@ -5,6 +5,7 @@ nothing over the 256 KiB review limit. The standalone checker lives in checker/,
 Run from the repository root:  python3 -m unittest discover tests
 """
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -49,6 +50,22 @@ class PluginFolderTest(unittest.TestCase):
                 with self.subTest(p.relative_to(PLUGIN).as_posix()):
                     self.assertNotIn("scripts/", text)
                     self.assertNotIn("quick_check.py", text)
+
+    def test_no_text_the_directory_command_check_flags(self):
+        # The plugin directory refuses text that names commands, build tools, install steps,
+        # variables, agent or settings files, or web addresses (outside plugin.json's link fields).
+        flagged = re.compile(
+            r"maven|gradle|mvnw|bootRun|\bnpm\b|\bpip\b|\byarn\b|\bbrew\b|install|download|"
+            r"\bcurl\b|\bwget\b|\bgrep\b|\bgit\s+[a-z]|https?://|www\.|start\.spring\.io|"
+            r"jackson-module|-parameters\b|\$[A-Z_{]|marketplace|CLAUDE\.md|AGENTS\.md|"
+            r"\.mcp\.json|SessionStart|allowedTools|&#|user_config",
+            re.IGNORECASE)
+        for p in plugin_files():
+            if p.suffix == ".md":
+                rel = p.relative_to(PLUGIN).as_posix()
+                for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                    with self.subTest(f"{rel}:{n}"):
+                        self.assertIsNone(flagged.search(line), line)
 
     def test_readme_long_enough_and_versions_match(self):
         readme = (PLUGIN / "README.md").read_text(encoding="utf-8")

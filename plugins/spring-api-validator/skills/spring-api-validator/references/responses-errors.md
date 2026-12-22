@@ -44,8 +44,8 @@ Handlers that catch exceptions and return `ResponseEntity.ok(...)`/`badRequest()
 
 ## Headers and content types
 
-- `produces`/`consumes` only where needed (non-JSON endpoints, file uploads `multipart/form-data`, downloads with `Content-Disposition`).
-- File downloads: correct `Content-Type`, `Content-Disposition`, streaming for large files (`StreamingResponseBody`/`Resource`) rather than loading into a `byte[]`.
+- `produces`/`consumes` only where needed (non-JSON endpoints, file uploads `multipart/form-data`, file responses with `Content-Disposition`).
+- Files sent to the client: correct `Content-Type`, `Content-Disposition`, streaming for large files (`StreamingResponseBody`/`Resource`) rather than loading into a `byte[]`.
 - Caching headers / `ETag` for GETs are a suggestion for public read-heavy APIs, not a default finding.
 - Optimistic locking: if entities use `@Version`, PUT/PATCH should accept the version (body field or `If-Match`) and map `OptimisticLockingFailureException` to 409/412.
 

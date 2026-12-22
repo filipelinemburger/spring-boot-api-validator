@@ -14,7 +14,7 @@ One line per check: what to look for → what happens at runtime → default sev
 - Non-idempotent action with read-check-write and no `@Version`/lock/unique constraint → double submit runs twice → W (likely). A "complete" step that doesn't re-check the world still matches the stored offer (seller still owns item) → **E** if money moves. Acknowledge working sequential guards (status check → 409).
 
 ## Parameters & binding  (→ parameters.md)
-- `@PathVariable` name not in the URI template → `MissingPathVariableException` → 500 **E**. Unnamed params break only when the build drops parameter names, on Spring 6.1+ (Spring Boot's standard Maven and Gradle builds keep them).
+- `@PathVariable` name not in the URI template → `MissingPathVariableException` → 500 **E**. Unnamed params break only when the build drops parameter names, on Spring 6.1+ (Spring Boot's own build support keeps them).
 - `required = false` on a primitive (Java `int`, Kotlin non-null `Int`) without `defaultValue` → 500 when absent **E**.
 - Missing required param → 400; wrong type → 400; enum params are case-sensitive.
 - Date params without `@DateTimeFormat` (and no `spring.mvc.format.*`): ISO fails before 6.0 (Boot 2.x) → W; 6.0+ falls back to ISO → S.

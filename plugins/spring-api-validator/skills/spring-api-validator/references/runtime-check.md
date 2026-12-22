@@ -27,7 +27,7 @@ class OrderControllerProbeTest {
 }
 ```
 
-Run only that test class with the project's own build (Maven or Gradle). Delete the probe test afterwards unless the user wants to keep it (offer to turn it into a real regression test).
+Run only that test class with the project's own build. Delete the probe test afterwards unless the user wants to keep it (offer to turn it into a real regression test).
 
 ## Option B: run the app and send requests to it
 
