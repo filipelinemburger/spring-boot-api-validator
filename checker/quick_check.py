@@ -31,7 +31,7 @@ from list_endpoints import (  # noqa: E402  (shared parsing helpers)
 )
 import openapi_spec  # noqa: E402
 
-VERSION = "0.15.1"  # kept equal to the plugin version (tests/test_quick_check.py)
+VERSION = "0.14.2"  # kept equal to the plugin version (tests/test_quick_check.py)
 SEVERITIES = ("error", "warning", "suggestion")
 
 CONSTRAINTS = {

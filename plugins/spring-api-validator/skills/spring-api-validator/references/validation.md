@@ -32,7 +32,7 @@ Validation bugs are usually silent: the annotations are there, the code compiles
 - **`null` is valid for almost every constraint** except `@NotNull`/`@NotEmpty`/`@NotBlank`. `@Size(min = 1) String name`, `@Min(1) Integer qty`, `@Email String email`, `@Pattern(...) String code` all accept a missing value. If the field is required, it also needs `@NotNull` (or `@NotBlank` for strings).
 - **`@NotNull` vs `@NotEmpty` vs `@NotBlank`** on a `String`: `@NotNull` accepts `""` and `"   "`; `@NotEmpty` accepts `"   "`; `@NotBlank` rejects all three. Required text fields almost always want `@NotBlank`.
 - **Constraint on an unsupported type** → `UnexpectedTypeException` (HV000030) at request time → **500** for every request: `@NotBlank` / `@NotEmpty` / `@Pattern` / `@Email` on `Long`, `Integer`, `LocalDate`, enums etc.; `@Size` on a number; `@Min` on a `String` is supported by Hibernate Validator but is a smell. Error.
-- **Primitives**: `@NotNull int quantity` can never fail — a missing JSON field (or explicit `null`, since Jackson 2's `FAIL_ON_NULL_FOR_PRIMITIVES` is off by default) becomes `0`/`false`. On Boot 4 with Jackson 3 an explicit `null`, and a missing primitive in a record or constructor-bound DTO, are rejected with 400 before validation; a missing primitive in a setter/field-bound class still becomes `0`/`false` (see `versions`). Required numeric/boolean fields must be wrappers (`Integer`, `Boolean`) with `@NotNull`. Also check `@Min(1) int quantity`: it does reject the silent `0`, but with a misleading message ("must be ≥ 1" instead of "required").
+- **Primitives**: `@NotNull int quantity` can never fail — a missing JSON field (or explicit `null`, since Jackson 2's `FAIL_ON_NULL_FOR_PRIMITIVES` is off by default) becomes `0`/`false`. On Boot 4 with Jackson 3 an explicit `null`, and a missing primitive in a record or constructor-bound DTO, are rejected with 400 before validation; a missing primitive in a setter/field-bound class still becomes `0`/`false` (see `versions.md`). Required numeric/boolean fields must be wrappers (`Integer`, `Boolean`) with `@NotNull`. Also check `@Min(1) int quantity`: it does reject the silent `0`, but with a misleading message ("must be ≥ 1" instead of "required").
 - `@Email` (Hibernate Validator) accepts `a@b` (no dot required). Flag only if the domain needs stricter checks.
 - `@Positive`/`@PositiveOrZero`/`@DecimalMin` on `BigDecimal` money fields; `@Digits(integer, fraction)` for scale. Money without any bound is a suggestion.
 - `@Past`/`@Future` on date fields where the domain implies it (birth date, scheduled date).
@@ -44,11 +44,11 @@ Validation bugs are usually silent: the annotations are there, the code compiles
 
 - Reusing one DTO for POST (create) and PATCH (partial update) with `@NotNull` on every field makes PATCH impossible to use partially, or forces the team to drop constraints and lose create validation. Look for: one DTO used by both, with constraints that only make sense for create.
 - Fixes: separate DTOs (preferred, clearer), or validation groups with `@Validated(OnCreate.class)` — note that `@Valid` does not support groups; only `@Validated(...)` does.
-- An `id` field in a create DTO (client-supplied id for server-generated ids) is a mass-assignment smell (see `dto-serialization`).
+- An `id` field in a create DTO (client-supplied id for server-generated ids) is a mass-assignment smell (see `dto-serialization.md`).
 
 ## Kotlin and functional endpoints
 
-See `kotlin` (use-site targets, value types, `!!`) and `webflux` (functional handlers get no Bean Validation).
+See `kotlin.md` (use-site targets, value types, `!!`) and `webflux.md` (functional handlers get no Bean Validation).
 
 
 ## Records

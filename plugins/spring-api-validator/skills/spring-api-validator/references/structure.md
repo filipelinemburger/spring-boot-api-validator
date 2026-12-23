@@ -9,9 +9,9 @@ Follow the structure the codebase already uses (package-by-feature or package-by
 - **Thin handlers**: bind input, call one service method, map the result to a response. Warning when a controller:
   - injects repositories directly and runs queries or saves (business logic and transactions belong in the service layer);
   - contains business rules, calculations, multi-step workflows, or `@Transactional`;
-  - catches exceptions to build error responses (see `responses-errors`).
+  - catches exceptions to build error responses (see `responses-errors.md`).
 - One resource (aggregate) per controller; a controller mixing `/orders` and `/customers/{id}/invoices` is a suggestion to split.
-- Handler method names describe the operation (`getOrder`, `createOrder`, `cancelOrder`) and agree with the verb — a mismatch (`deleteUser` on a `@GetMapping`) usually points to an `http-methods` finding.
+- Handler method names describe the operation (`getOrder`, `createOrder`, `cancelOrder`) and agree with the verb — a mismatch (`deleteUser` on a `@GetMapping`) usually points to an `http-methods.md` finding.
 
 ## Dependency injection
 

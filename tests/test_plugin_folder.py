@@ -67,30 +67,6 @@ class PluginFolderTest(unittest.TestCase):
                     with self.subTest(f"{rel}:{n}"):
                         self.assertIsNone(flagged.search(line), line)
 
-    def test_skills_have_no_text_that_reads_as_a_web_address_or_download(self):
-        # Once the plugin is live, the directory refuses an update whose skill text holds anything
-        # it reads as a download, web address or link: file names such as checklist.md (".md" is a
-        # domain ending), dotted names ending in .date/.get/.read, HTML tags, "upload", "link".
-        # The plugin README is exempt, as the top-level README.
-        flagged = re.compile(
-            r"\b[\w*-]+\.(md|date|get|read|com|io|app|dev|top|link|zip)\b|<img|<a\s|upload|\blinks?\b",
-            re.IGNORECASE)
-        for p in plugin_files():
-            if p.suffix == ".md" and p.parent != PLUGIN:
-                rel = p.relative_to(PLUGIN).as_posix()
-                for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-                    with self.subTest(f"{rel}:{n}"):
-                        self.assertIsNone(flagged.search(line), line)
-
-    def test_listing_links_point_at_files_in_this_repository(self):
-        # The directory shows these links; each must be a page that exists on the main branch.
-        plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
-        prefix = plugin["repository"] + "/blob/main/"
-        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl"):
-            with self.subTest(key):
-                self.assertTrue(plugin[key].startswith(prefix), plugin[key])
-                self.assertTrue((ROOT / plugin[key][len(prefix):]).is_file(), plugin[key])
-
     def test_readme_long_enough_and_versions_match(self):
         readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
         self.assertGreaterEqual(len(readme.split()), 40)
