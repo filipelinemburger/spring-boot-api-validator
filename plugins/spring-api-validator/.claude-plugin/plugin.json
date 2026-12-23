@@ -1,17 +1,13 @@
 {
   "name": "spring-api-validator",
-  "version": "0.15.1",
+  "version": "0.14.2",
   "description": "Review Spring Boot REST APIs (Java or Kotlin, MVC or WebFlux) for real defects: HTTP verb and status semantics, parameter binding, Bean Validation, DTOs and Jackson, error handling, resource ownership, database column limits and OpenAPI contract drift. Includes a /validate-api command for branches and pull requests.",
   "icon": ".claude-plugin/icon.png",
   "author": {
     "name": "filipelinemburger"
   },
   "homepage": "https://github.com/filipelinemburger/spring-boot-api-validator",
-  "documentationUrl": "https://github.com/filipelinemburger/spring-boot-api-validator/blob/main/docs/guide.md",
-  "supportUrl": "https://github.com/filipelinemburger/spring-boot-api-validator/blob/main/SUPPORT.md",
   "repository": "https://github.com/filipelinemburger/spring-boot-api-validator",
-  "privacyPolicyUrl": "https://github.com/filipelinemburger/spring-boot-api-validator/blob/main/PRIVACY.md",
-  "termsOfServiceUrl": "https://github.com/filipelinemburger/spring-boot-api-validator/blob/main/TERMS.md",
   "license": "MIT",
   "keywords": [
     "openapi",

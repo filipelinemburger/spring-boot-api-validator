@@ -1,6 +1,6 @@
 # Request and response objects (DTOs) and Jackson
 
-Check what actually goes over the wire, given Jackson's rules and the global `ObjectMapper` configuration. Read `spring.jackson.*` properties and any `Jackson2ObjectMapperBuilderCustomizer` / `JsonMapperBuilderCustomizer` / `ObjectMapper` / `JsonMapper` bean first: they change several of the defaults below. On Boot 4 the HTTP JSON comes from Jackson 3 by default, which has different defaults and ignores Jackson 2 configuration — see `versions` before applying the list below.
+Check what actually goes over the wire, given Jackson's rules and the global `ObjectMapper` configuration. Read `spring.jackson.*` properties and any `Jackson2ObjectMapperBuilderCustomizer` / `JsonMapperBuilderCustomizer` / `ObjectMapper` / `JsonMapper` bean first: they change several of the defaults below. On Boot 4 the HTTP JSON comes from Jackson 3 by default, which has different defaults and ignores Jackson 2 configuration — see `versions.md` before applying the list below.
 
 ## Spring Boot's Jackson defaults (Boot 2/3 with Jackson 2, unless overridden)
 
@@ -42,7 +42,7 @@ Deserialization needs a way to create the object:
 
 - **Money**: `double`/`float` for amounts, prices, totals → rounding errors (`0.1 + 0.2`). Use `BigDecimal` (or minor units in `long`). Warning; Error if arithmetic on money happens in doubles.
 - **Large ids**: `Long` ids above 2^53 (snowflake/TSID ids) lose precision in JavaScript clients. Warning only when ids are generated that large; suggest `@JsonSerialize(using = ToStringSerializer.class)` or string ids.
-- **Dates**: the old `Date` (from `java.util`)/`Calendar` → prefer `java.time`. `LocalDateTime` in an API has no timezone and is ambiguous across clients; prefer `Instant`/`OffsetDateTime` for timestamps, `LocalDate` for calendar dates. `@JsonFormat` patterns should be ISO-8601 and consistent.
+- **Dates**: `java.util.Date`/`Calendar` → prefer `java.time`. `LocalDateTime` in an API has no timezone and is ambiguous across clients; prefer `Instant`/`OffsetDateTime` for timestamps, `LocalDate` for calendar dates. `@JsonFormat` patterns should be ISO-8601 and consistent.
 - **Enums**: an unknown value in a request → `HttpMessageNotReadableException` → 400 (fine). Case-sensitive by default (`ACCEPT_CASE_INSENSITIVE_ENUMS` off). Adding enum constants to a response breaks strict clients — mention for public APIs only. `@JsonValue`/`@JsonCreator` used consistently.
 - **`Optional<T>` as a DTO field**: works (Jdk8Module) but is discouraged; it doesn't distinguish absent vs null on input either. Suggestion.
 - `Object`/`Map<String, Object>` request bodies bypass typing and validation — Warning unless the endpoint is intentionally schemaless.
