@@ -58,6 +58,27 @@ jobs:
             https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/venv/bin/python" -c "import json, sys, jsonschema; jsonschema.Draft4Validator(json.load(open(sys.argv[1]))).validate(json.load(open(sys.argv[2]))); print('valid')" "$RUNNER_TEMP/sarif-schema.json" "$SARIF"
 
+      - name: Write a baseline of the order-service app's current findings
+        run: python3 checker/quick_check.py evals/full-audit-order-service/files --write-baseline "$RUNNER_TEMP/baseline.json"
+
+      - name: Run the action with that baseline
+        id: baselined
+        uses: ./
+        with:
+          path: evals/full-audit-order-service/files
+          fail-on: error
+          changed-only: "false"
+          baseline: ${{ runner.temp }}/baseline.json
+
+      - name: Known findings are left out and don't fail the job
+        env:
+          ERRORS: ${{ steps.baselined.outputs.errors }}
+          WARNINGS: ${{ steps.baselined.outputs.warnings }}
+          SARIF: ${{ steps.baselined.outputs.sarif-file }}
+        run: |
+          test "$ERRORS" = "0" && test "$WARNINGS" = "0"
+          python3 -c "import json, sys; assert json.load(open(sys.argv[1]))['runs'][0]['results'] == []" "$SARIF"
+
       - name: The action fails the job on errors when asked to
         id: failing
         continue-on-error: true

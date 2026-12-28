@@ -91,6 +91,15 @@ python3 …/quick_check.py <project-root> --fail-on error --skip QC16  # exit 1 
 python3 …/quick_check.py --list-rules
 ```
 
+**Adopting it on an existing project.** Record what the checker finds today as known, commit that file, and from then on runs report only new findings — `--fail-on` included, so CI can fail on new errors from day one while the old ones are fixed at their own pace:
+
+```bash
+python3 checker/quick_check.py <project-root> --write-baseline .api-quick-check-baseline.json
+python3 checker/quick_check.py <project-root> --baseline .api-quick-check-baseline.json --fail-on error
+```
+
+A finding is matched by its rule, file, endpoint and message, not its line, so it stays known as code moves around it; a second copy of a known problem in the same file is still reported. The report says how many findings the baseline hid and how many of its entries are no longer found (fixed or changed): write the baseline again to drop them.
+
 Findings marked `[verify]` are heuristics worth a look rather than certain defects. A clean run says nothing about HTTP semantics, ownership or business rules — that's what the skill's full review is for. Other options: `--diff-base origin/main` (only files changed since the branch left `main`), `--format github` (Actions annotations), `--format markdown` (a summary table) and `--format sarif` (SARIF 2.1.0 for GitHub code scanning and other SARIF viewers).
 
 ## GitHub Actions
@@ -107,9 +116,10 @@ Three ready-made workflows in [`examples/workflows/`](examples/workflows) — co
     path: .          # folder with pom.xml / build.gradle
     fail-on: error   # error | warning | suggestion | never
     skip: QC16       # optional
+    baseline: .api-quick-check-baseline.json   # optional: report only findings not recorded there
 ```
 
-It checks only the files the PR changes, shows each finding as an annotation on the changed line, writes a table to the job summary, exposes `errors` / `warnings` outputs, and fails the job at the severity you choose.
+It checks only the files the PR changes, shows each finding as an annotation on the changed line, writes a table to the job summary, exposes `errors` / `warnings` outputs, and fails the job at the severity you choose. With `baseline`, findings recorded in that file (see [adopting it on an existing project](#quick-check-no-ai-ci-friendly)) are left out of all of these, the SARIF file included; the job fails if the file is missing.
 
 **Findings in code scanning** ([`spring-api-code-scanning.yml`](examples/workflows/spring-api-code-scanning.yml)). The action also writes a SARIF file for the whole project and exposes its path as the `sarif-file` output. Upload it and the findings become code scanning alerts: listed in the repository's Security tab and on pull requests, kept across runs, closed when the code is fixed, and dismissable as false positives so they don't return. Code scanning is free on public repositories; private ones need GitHub Code Security.
 

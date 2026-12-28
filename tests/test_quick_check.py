@@ -282,6 +282,88 @@ class DiffScopeTest(unittest.TestCase):
             self.assertEqual(bad.returncode, 2)
 
 
+class BaselineTest(unittest.TestCase):
+    """--write-baseline records the current findings; --baseline reports only the ones not recorded."""
+
+    SCRIPT = os.path.join(CHECKER, "quick_check.py")
+
+    def run_checker(self, *args, check=True):
+        import subprocess
+        return subprocess.run([sys.executable, self.SCRIPT, *args], capture_output=True, text=True, check=check)
+
+    def test_only_new_findings_are_reported(self):
+        import json
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            app = os.path.join(tmp, "app")
+            shutil.copytree(os.path.join(EVALS, "full-audit-order-service", "files"), app)
+            base = os.path.join(tmp, "baseline.json")
+            out = self.run_checker(app, "--write-baseline", base)
+            self.assertIn("20 findings (7 errors", out.stdout)
+            with open(base) as fh:
+                doc = json.load(fh)
+            self.assertEqual(doc["format"], 1)
+            self.assertEqual(len(doc["findings"]), 20)
+            self.assertFalse([e for e in doc["findings"] if os.path.isabs(e["file"])])
+
+            # code moves: every known finding is still known
+            ctrl = os.path.join(app, "src/main/java/com/acme/orders/controller/OrderController.java")
+            with open(ctrl) as fh:
+                text = fh.read()
+            with open(ctrl, "w") as fh:
+                fh.write("\n\n\n" + text)
+            # a new defect is reported, and fail-on looks only at what is new
+            new = os.path.join(app, "src/main/java/com/acme/orders/dto/NoteRequest.java")
+            with open(new, "w") as fh:
+                fh.write("package com.acme.orders.dto;\n\nimport jakarta.validation.constraints.NotBlank;\n\n"
+                         "public record NoteRequest(@NotBlank Long orderId) {}\n")
+            out = self.run_checker(app, "--baseline", base, "--format", "json")
+            result = json.loads(out.stdout)
+            self.assertEqual([(f["rule"], os.path.basename(f["file"])) for f in result["findings"]],
+                             [("QC05", "NoteRequest.java")])
+            self.assertEqual(result["baseline"], {"file": base, "hidden": 20, "stale": 0})
+            self.assertEqual(self.run_checker(app, "--baseline", base, "--fail-on", "error",
+                                              check=False).returncode, 1)
+            os.remove(new)
+            quiet = self.run_checker(app, "--baseline", base, "--fail-on", "error")
+            self.assertIn("20 known findings hidden by the baseline.", quiet.stdout)
+            md = self.run_checker(app, "--baseline", base, "--format", "markdown").stdout
+            self.assertIn("No new findings.", md)
+            sarif = json.loads(self.run_checker(app, "--baseline", base, "--format", "sarif").stdout)
+            self.assertEqual(sarif["runs"][0]["results"], [])
+
+    def test_unusable_baseline_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = os.path.join(EVALS, "full-audit-order-service", "files")
+            missing = self.run_checker(app, "--baseline", os.path.join(tmp, "none.json"), check=False)
+            self.assertEqual(missing.returncode, 2)
+            other = os.path.join(tmp, "other.json")
+            with open(other, "w") as fh:
+                fh.write('{"runs": []}')
+            wrong = self.run_checker(app, "--baseline", other, check=False)
+            self.assertEqual(wrong.returncode, 2)
+            self.assertIn("--write-baseline", wrong.stderr)
+            both = self.run_checker(app, "--baseline", other, "--write-baseline", other, check=False)
+            self.assertEqual(both.returncode, 2)  # argparse: one or the other
+
+    def test_matching(self):
+        def finding(rule="QC07", file="src/main/java/x/A.java", line=10, message="m"):
+            return {"rule": rule, "name": "n", "severity": "warning", "confidence": "certain", "file": file,
+                    "line": line, "endpoint": None, "message": message, "fix": "f"}
+        known = collections.Counter([quick_check.baseline_key(finding()), quick_check.baseline_key(finding("QC16"))])
+        # a second copy of a known problem in the same file is new; a fixed one is stale
+        new, hidden, stale = quick_check.apply_baseline([finding(), finding(line=30)], known, set(quick_check.RULES))
+        self.assertEqual(([f["line"] for f in new], hidden, stale), ([30], 1, 1))
+        # entries for rules this run doesn't check aren't stale
+        self.assertEqual(quick_check.apply_baseline([finding()], known, {"QC07"})[2], 0)
+        # line numbers a message quotes from other files don't matter; other numbers do
+        q = "VARCHAR(40) in V1__init.sql:{} (orders.note)"
+        self.assertEqual(quick_check.baseline_key(finding(message=q.format(12))),
+                         quick_check.baseline_key(finding(message=q.format(57))))
+        self.assertNotEqual(quick_check.baseline_key(finding(message="max 40")),
+                            quick_check.baseline_key(finding(message="max 41")))
+
+
 class SarifTest(unittest.TestCase):
     """--format sarif: what GitHub code scanning reads."""
 
