@@ -21,6 +21,9 @@ inputs:
   rules:
     description: Comma-separated rule ids to run (all when empty).
     default: ""
+  baseline:
+    description: Baseline file of known findings, relative to the repository (write it with quick_check.py --write-baseline). Known findings are left out of annotations, the summary, the outputs, SARIF and fail-on, so only new ones are reported.
+    default: ""
 
 outputs:
   errors:
@@ -44,6 +47,7 @@ runs:
         INPUT_CHANGED_ONLY: ${{ inputs.changed-only }}
         INPUT_SKIP: ${{ inputs.skip }}
         INPUT_RULES: ${{ inputs.rules }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
         BASE_REF: ${{ github.base_ref }}
       run: |
         set -uo pipefail
@@ -51,6 +55,13 @@ runs:
         args=("$INPUT_PATH")
         [ -n "$INPUT_SKIP" ] && args+=(--skip "$INPUT_SKIP")
         [ -n "$INPUT_RULES" ] && args+=(--rules "$INPUT_RULES")
+        if [ -n "$INPUT_BASELINE" ]; then
+          if [ ! -f "$INPUT_BASELINE" ]; then
+            echo "::error title=Spring API quick check::Baseline file '$INPUT_BASELINE' not found. Write it with quick_check.py --write-baseline and commit it, or leave the baseline input empty."
+            exit 1
+          fi
+          args+=(--baseline "$INPUT_BASELINE")
+        fi
 
         if [ "$INPUT_CHANGED_ONLY" = "true" ] && [ -n "$BASE_REF" ]; then
           git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" || true
@@ -66,6 +77,7 @@ runs:
         full=("$INPUT_PATH")
         [ -n "$INPUT_SKIP" ] && full+=(--skip "$INPUT_SKIP")
         [ -n "$INPUT_RULES" ] && full+=(--rules "$INPUT_RULES")
+        [ -n "$INPUT_BASELINE" ] && full+=(--baseline "$INPUT_BASELINE")
         sarif="$RUNNER_TEMP/spring-api-quick-check.sarif"
         python3 "$script" "${full[@]}" --format sarif > "$sarif"
         echo "sarif-file=$sarif" >> "$GITHUB_OUTPUT"

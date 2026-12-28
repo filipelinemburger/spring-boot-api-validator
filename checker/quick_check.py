@@ -13,10 +13,12 @@ calls into services or know the team's intent. The skill (or a reviewer) confirm
 code. Rules marked "verify" are heuristics that point at something worth a look.
 
 Options: --format text|json|github|markdown|sarif, --diff-base REF (only files changed since the branch left
-REF), --fail-on SEVERITY, --rules/--skip IDS, --list-rules.
+REF), --fail-on SEVERITY, --rules/--skip IDS, --write-baseline FILE (record the current findings as known),
+--baseline FILE (report only findings not recorded there), --list-rules.
 
 Exit status: 0; 1 when --fail-on is set and a reported finding is at or above that severity; 2 when the
---diff-base comparison can't be computed (e.g. a shallow clone without the base commit).
+--diff-base comparison can't be computed (e.g. a shallow clone without the base commit), or the baseline
+file can't be read or written.
 """
 import argparse
 import json
@@ -1839,7 +1841,7 @@ def gh_escape(s, prop=False):
     return s.replace(":", "%3A").replace(",", "%2C") if prop else s
 
 
-def print_text(root, stack, findings, scope):
+def print_text(root, stack, findings, scope, note=""):
     boot = stack["spring_boot"] or "unknown"
     print(f"Spring API quick check — {root}")
     print(f"Spring Boot {boot} · validation: {stack['validation_namespace'] or 'none'} · "
@@ -1865,6 +1867,8 @@ def print_text(root, stack, findings, scope):
     counts = {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES}
     print(f"{counts['error']} errors, {counts['warning']} warnings, {counts['suggestion']} suggestions. "
           "These are pattern matches: confirm each in the code; [verify] marks heuristics.")
+    if note:
+        print(note)
 
 
 def print_github(root, findings):
@@ -1879,13 +1883,15 @@ def print_github(root, findings):
               f"title={gh_escape(title, True)}::{gh_escape(body)}")
 
 
-def print_markdown(root, stack, findings, scope):
+def print_markdown(root, stack, findings, scope, note=""):
     counts = {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES}
     print("## Spring API quick check\n")
     print(f"Spring Boot {stack['spring_boot'] or 'unknown'} · {stack['handlers']} handlers{scope} · "
           f"**{counts['error']} errors, {counts['warning']} warnings, {counts['suggestion']} suggestions**\n")
+    if note:
+        print(f"{note}\n")
     if not findings:
-        print("No findings.")
+        print("No new findings." if note else "No findings.")
         return
     icon = {"error": "🔴", "warning": "🟡", "suggestion": "🔵"}
     print("| | Rule | Where | Finding |\n|---|---|---|---|")
@@ -1968,6 +1974,73 @@ def sarif_report(root, findings):
     }
 
 
+# ---------------------------------------------------------------------------------------------
+# Baseline: findings a team has accepted for now, so a run reports only the new ones
+
+BASELINE_FORMAT = 1
+LINE_REF = re.compile(r"(\.[A-Za-z]\w*):\d+")  # "V1__init.sql:12", "OrderController.java:40" in messages
+
+
+def baseline_key(f):
+    """What identifies a finding across runs: rule, file, endpoint and message — not the line, and not the
+    line numbers a message quotes from other files — so a known finding stays known as code moves."""
+    return (f["rule"], f["file"].replace(os.sep, "/"), f.get("endpoint") or "", LINE_REF.sub(r"\1", f["message"]))
+
+
+def write_baseline(path, findings):
+    entries = [{"rule": f["rule"], "severity": f["severity"], "file": f["file"].replace(os.sep, "/"),
+                "line": f["line"], "endpoint": f["endpoint"], "message": f["message"]}
+               for f in sorted(findings, key=lambda f: (f["file"], f["line"] or 0, f["rule"]))]
+    doc = {"format": BASELINE_FORMAT, "tool": "spring-api-quick-check", "checker_version": VERSION,
+           "findings": entries}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+
+def load_baseline(path):
+    """Counter of baseline keys. Raises OSError or ValueError when the file can't be used."""
+    import collections
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    entries = doc.get("findings") if isinstance(doc, dict) else None
+    if not isinstance(doc, dict) or doc.get("format") != BASELINE_FORMAT or not isinstance(entries, list):
+        raise ValueError(f"not a quick-check baseline (format {BASELINE_FORMAT}); write one with --write-baseline")
+    try:
+        return collections.Counter(baseline_key(e) for e in entries)
+    except (KeyError, TypeError, AttributeError):
+        raise ValueError("a baseline entry lacks rule, file or message; write it again with --write-baseline")
+
+
+def apply_baseline(findings, known, active_rules):
+    """(new findings, how many were hidden, how many baseline entries no run finding matched).
+
+    Each baseline entry hides one finding, so a second copy of a known problem in the same file is new.
+    Entries for rules this run doesn't check don't count as stale."""
+    left = known.copy()
+    new, hidden = [], 0
+    for f in findings:
+        k = baseline_key(f)
+        if left[k] > 0:
+            left[k] -= 1
+            hidden += 1
+        else:
+            new.append(f)
+    stale = sum(n for k, n in left.items() if k[0] in active_rules)
+    return new, hidden, stale
+
+
+def baseline_note(info, markdown=False):
+    if not info:
+        return ""
+    note = f"{info['hidden']} known finding{'s' if info['hidden'] != 1 else ''} hidden by the baseline"
+    if info["stale"]:
+        flag = "`--write-baseline`" if markdown else "--write-baseline"
+        note += (f"; {info['stale']} baseline entr{'ies are' if info['stale'] != 1 else 'y is'} no longer found "
+                 f"(fixed or changed): refresh it with {flag}")
+    return note + "."
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root", nargs="?", default=".")
@@ -1981,6 +2054,11 @@ def main():
                     help="exit 1 when a reported finding is at or above this severity (for CI)")
     ap.add_argument("--rules", help="comma-separated rule ids to run, e.g. QC03,QC08")
     ap.add_argument("--skip", help="comma-separated rule ids to leave out, e.g. QC16")
+    known = ap.add_mutually_exclusive_group()
+    known.add_argument("--baseline", metavar="FILE",
+                       help="leave out the findings recorded in FILE (from --write-baseline): report only new ones")
+    known.add_argument("--write-baseline", metavar="FILE",
+                       help="record every current finding in FILE as known, then exit (ignores --diff-base)")
     ap.add_argument("--list-rules", action="store_true", help="print the rules and exit")
     args = ap.parse_args()
     if args.list_rules:
@@ -1990,7 +2068,31 @@ def main():
     root = os.path.realpath(args.root)
     fmt = "json" if args.json else args.format
     ids = lambda s: {r.strip().upper() for r in s.split(",") if r.strip()} if s else None  # noqa: E731
-    stack, findings = run_checks(root, ids(args.rules), ids(args.skip))
+    only, skip = ids(args.rules), ids(args.skip)
+    stack, findings = run_checks(root, only, skip)
+
+    if args.write_baseline:
+        try:
+            write_baseline(args.write_baseline, findings)
+        except OSError as e:
+            print(f"--write-baseline {args.write_baseline}: {e}", file=sys.stderr)
+            sys.exit(2)
+        counts = {s: sum(f["severity"] == s for f in findings) for s in SEVERITIES}
+        print(f"Baseline written to {args.write_baseline}: {len(findings)} findings ({counts['error']} errors, "
+              f"{counts['warning']} warnings, {counts['suggestion']} suggestions). Runs with --baseline "
+              f"{args.write_baseline} report only findings that aren't in it.")
+        return
+
+    info = None
+    if args.baseline:
+        try:
+            known_keys = load_baseline(args.baseline)
+        except (OSError, ValueError) as e:
+            print(f"--baseline {args.baseline}: {e}", file=sys.stderr)
+            sys.exit(2)
+        active = {r for r in RULES if (not only or r in only) and r not in (skip or set())}
+        findings, hidden, stale = apply_baseline(findings, known_keys, active)
+        info = {"file": args.baseline, "hidden": hidden, "stale": stale}
 
     scope = ""
     if args.diff_base:
@@ -2003,16 +2105,17 @@ def main():
         scope = f" · files changed since {args.diff_base}: {len(changed)}"
 
     if fmt == "json":
-        print(json.dumps({"root": root, "stack": stack, "diff_base": args.diff_base, "findings": findings,
+        print(json.dumps({"root": root, "stack": stack, "diff_base": args.diff_base, "baseline": info,
+                          "findings": findings,
                           "rules": {k: {"name": v[0], "summary": v[1]} for k, v in RULES.items()}}, indent=2))
     elif fmt == "github":
         print_github(root, findings)
     elif fmt == "markdown":
-        print_markdown(root, stack, findings, scope)
+        print_markdown(root, stack, findings, scope, baseline_note(info, markdown=True))
     elif fmt == "sarif":
         print(json.dumps(sarif_report(root, findings), indent=2))
     else:
-        print_text(root, stack, findings, scope)
+        print_text(root, stack, findings, scope, baseline_note(info))
 
     if args.fail_on != "never":
         limit = SEVERITIES.index(args.fail_on)

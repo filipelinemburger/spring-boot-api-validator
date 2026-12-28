@@ -2,6 +2,11 @@
 
 All notable changes to the spring-api-validator plugin. Versions follow `plugin.json`; the GitHub Action is published under matching `v0.x.y` tags, and `v0` always points to the latest 0.x release.
 
+## Unreleased (checker and GitHub Action only; the plugin is unchanged)
+### Added
+- **Baseline of known findings.** `quick_check.py --write-baseline FILE` records every current finding; `--baseline FILE` then reports only findings that aren't in it, in every format, and `--fail-on` looks only at those. A finding is matched by rule, file, endpoint and message, ignoring its line and the line numbers its message quotes from other files (QC11, QC20), so known findings stay known as code moves; each entry hides one finding, so a second copy of a known problem is new. Text and Markdown reports say how many findings were hidden and how many baseline entries are no longer found; `--format json` gives both under `baseline`. A missing or unreadable baseline exits with 2.
+- The GitHub Action takes a `baseline` input, applied to annotations, the job summary, the `errors`/`warnings` outputs, the SARIF file and `fail-on`. It fails with an explanation when the file doesn't exist. CI runs the action with a baseline of the order-service eval app and checks that nothing is reported.
+
 ## 0.14.2 — 2026-12-22
 ### Changed
 The Claude plugin directory refused 0.14.1 for text that still named build tools, a compiler flag, a shell command and a web address. Again only the wording changed, not what the review checks:
